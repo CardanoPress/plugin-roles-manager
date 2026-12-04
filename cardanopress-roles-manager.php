@@ -6,7 +6,7 @@
  * Author:      Gene Alyson Fortunado Torcende
  * Author URI:  https://cardanopress.io
  * Description: A CardanoPress extension for managing roles and capabilities.
- * Version:     0.3.0
+ * Version:     0.3.1
  * License:     GPL-2.0-only
  * License URI: https://www.gnu.org/licenses/gpl-2.0.html
  *
@@ -41,8 +41,14 @@ if (! defined('CP_ROLES_MANAGER_FILE')) {
 require_once plugin_dir_path(CP_ROLES_MANAGER_FILE) . 'dependencies/vendor/autoload_packages.php';
 
 // Instantiate the updater
-// phpcs:ignore Generic.Files.LineLength.TooLong
-EUM_Handler::run(CP_ROLES_MANAGER_FILE, 'https://raw.githubusercontent.com/CardanoPress/plugin-roles-manager/main/update-data.json');
+// Releases that need PHP 8.2 are offered only through their own feed, so sites on older PHP stay on this line.
+EUM_Handler::run(
+    CP_ROLES_MANAGER_FILE,
+    sprintf(
+        'https://raw.githubusercontent.com/CardanoPress/plugin-roles-manager/main/%s.json',
+        PHP_VERSION_ID >= 80200 ? 'update-data-php82' : 'update-data'
+    )
+);
 
 function cpRolesManager(): Application
 {
