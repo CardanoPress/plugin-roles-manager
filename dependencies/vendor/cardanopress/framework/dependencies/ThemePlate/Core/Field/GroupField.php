@@ -26,7 +26,7 @@ class GroupField extends Field {
 	}
 
 	/**
-	 * @param array $value
+	 * @param array<string, mixed> $value
 	 */
 	public function render( $value ): void {
 
@@ -38,7 +38,7 @@ class GroupField extends Field {
 		foreach ( $fields->get_collection() as $field ) {
 			$field->set_id( $this->get_config( 'id' ) . '_' . $field->data_key() );
 			$field->set_name( $this->get_config( 'name' ) . '[' . $field->data_key() . ']' );
-			$fields->layout( $field, $value[ $field->data_key() ] ?? $field->get_config( 'default' ) );
+			$fields->layout( $field, $value[ $field->data_key() ] ?? $field->get_config( 'default' ), $this->current_id );
 		}
 
 	}

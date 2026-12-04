@@ -13,9 +13,6 @@ use CardanoPress\Dependencies\ThemePlate\Core\Field;
 
 class InputField extends Field {
 
-	/**
-	 * @param string $value
-	 */
 	public function render( $value ): void {
 
 		echo '<input
@@ -23,7 +20,7 @@ class InputField extends Field {
 				name="' . esc_attr( $this->get_config( 'name' ) ) . '"
 				id="' . esc_attr( $this->get_config( 'id' ) ) . '"
 				value="' . esc_attr( $value ) . '"
-				' . ( $this->get_config( 'required' ) ? ' required="required"' : '' ) .
+				' . $this->required_attr() . // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
 				' />';
 
 	}

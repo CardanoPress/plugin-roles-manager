@@ -13,32 +13,76 @@ use CardanoPress\Dependencies\ThemePlate\Page\Interfaces\PageInterface;
 
 abstract class BasePage implements CommonInterface, PageInterface {
 
-	protected array $defaults = array(
-		'capability' => 'manage_options',
-		'menu_title' => '',
-		'menu_slug'  => '',
-		'position'   => null,
+	/**
+	 * @var array{
+	 *     capability: string,
+	 *     menu_title: string,
+	 *     menu_slug: string,
+	 *     position: int|null,
+	 *     icon_url: string,
+	 *     parent_slug: string,
+	 * }
+	 */
+	protected array $config = array(
+		'capability'  => 'manage_options',
+		'menu_title'  => '',
+		'menu_slug'   => '',
+		'position'    => null,
+		'icon_url'    => '',
+		'parent_slug' => '',
 	);
-	protected array $config;
+
+	protected bool $is_setup = false;
 	protected string $title;
 	protected string $hookname = '';
 
 
-	protected function initialize( string $title, array $config ) {
+	/**
+	 * @param array{
+	 *     capability?: string,
+	 *     menu_title?: string,
+	 *     menu_slug?: string,
+	 *     position?: int,
+	 *     icon_url?: string,
+	 *     parent_slug?: string,
+	 * } $config
+	 */
+	protected function initialize( string $title, array $config ): void {
 
 		$this->title = $title;
 
-		if ( empty( $config['menu_title'] ) ) {
+		$this->config( $config );
+
+	}
+
+
+	/**
+	 * @param array{
+	 *     capability?: string,
+	 *     menu_title?: string,
+	 *     menu_slug?: string,
+	 *     position?: int,
+	 *     icon_url?: string,
+	 *     parent_slug?: string,
+	 * } $config
+	 */
+	public function config( array $config ): self {
+
+		$config = array_intersect_key( $config, $this->config );
+
+		if ( ! isset( $config['menu_title'] ) || '' === $config['menu_title'] ) {
 			$config['menu_title'] = $this->title;
 		}
 
-		if ( empty( $config['menu_slug'] ) ) {
+		if ( ! isset( $config['menu_slug'] ) || '' === $config['menu_slug'] ) {
 			$config['menu_slug'] = $config['menu_title'];
 		}
 
-		$config['menu_slug'] = sanitize_title( $config['menu_slug'] );
+		$this->config = array_merge( $this->config, $config );
 
-		$this->config = array_merge( $this->defaults, $config );
+		$this->slug( $config['menu_slug'] );
+
+		return $this;
 
 	}
 
@@ -54,7 +98,7 @@ abstract class BasePage implements CommonInterface, PageInterface {
 
 	public function title( string $title ): self {
 
-		$this->title = $title;
+		$this->config['menu_title'] = $title;
 
 		return $this;
 
@@ -63,7 +107,7 @@ abstract class BasePage implements CommonInterface, PageInterface {
 
 	public function slug( string $slug ): self {
 
-		$this->config['menu_slug'] = $slug;
+		$this->config['menu_slug'] = sanitize_title( $slug );
 
 		return $this;
 
@@ -81,7 +125,19 @@ abstract class BasePage implements CommonInterface, PageInterface {
 
 	public function setup(): void {
 
+		if ( $this->is_setup ) {
+			return;
+		}
+
+		$this->is_setup = true;
+
 		add_filter( 'allowed_options', array( $this, 'maybe_init_option' ) );
+		add_filter(
+			'option_page_capability_' . $this->config['menu_slug'],
+			function (): string {
+				return $this->config['capability'];
+			}
+		);
 
 		if ( did_action( 'admin_menu' ) ) {
 			$this->menu();// @codeCoverageIgnore
@@ -92,6 +148,10 @@ abstract class BasePage implements CommonInterface, PageInterface {
 	}
 
 
+	/**
+	 * @param array<string, array<int, string>> $options
+	 * @return array<string, array<int, string>>
+	 */
 	public function maybe_init_option( array $options ): array {
 
 		if ( ! array_key_exists( $this->config['menu_slug'], $options ) ) {
@@ -158,7 +218,7 @@ abstract class BasePage implements CommonInterface, PageInterface {
 								<div id="major-publishing-actions">
 									<?php settings_fields( $page ); ?>
 
-									<?php if ( current_user_can( apply_filters( 'option_page_capability_' . $page, 'manage_options' ) ) ) : ?>
+									<?php if ( current_user_can( apply_filters( 'option_page_capability_' . $page, $this->config['capability'] ) ) ) : ?>
 										<input type="submit" name="submit" id="submit" class="button button-primary" value="Save Changes">
 									<?php else : ?>
 										<p><strong>Need a higher level access to save changes.</strong></p>

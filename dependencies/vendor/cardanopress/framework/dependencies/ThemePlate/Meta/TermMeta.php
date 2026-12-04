@@ -20,10 +20,10 @@ class TermMeta extends BaseMeta {
 	use HasLocation;
 
 
+	protected string $object_type = 'term';
+
+
 	protected function initialize( array &$config ): void {
-
-		$config['object_type'] = 'term';
-
 	}
 
 
@@ -44,7 +44,8 @@ class TermMeta extends BaseMeta {
 	}
 
 
-	public function add_box( $tag ) {
+	/** @param WP_Term|string $tag */
+	public function add_box( $tag ): void {
 
 		$this->current_id = $tag instanceof WP_Term ? $tag->term_id : 0;
 

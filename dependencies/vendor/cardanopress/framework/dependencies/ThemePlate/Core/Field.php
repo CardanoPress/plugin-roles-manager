@@ -9,6 +9,33 @@ namespace CardanoPress\Dependencies\ThemePlate\Core;
 use CardanoPress\Dependencies\ThemePlate\Core\Helper\MainHelper;
 use CardanoPress\Dependencies\ThemePlate\Core\Helper\MetaHelper;
 
+/**
+ * @phpstan-type FConfig array{
+ *     type: string,
+ *     options: array<string, string>|callable,
+ *     multiple: bool,
+ *     none: bool,
+ *     style: string,
+ *     repeatable: bool,
+ *     required: bool,
+ *     minimum: int,
+ *     maximum: int,
+ *     show_on?: array<string, string>|callable,
+ *     hide_on?: array<string, string>|callable,
+ *     show_on_cb?: callable,
+ *     hide_on_cb?: callable,
+ *     show_on_id?: int[]|string[],
+ *     hide_on_id?: int[]|string[],
+ *     count: int,
+ *     default: mixed,
+ *     fields?: Fields,
+ *     id?: string,
+ *     title?: string,
+ *     name?: string,
+ *     description?: string,
+ *     information?: string,
+ * }
+ */
 abstract class Field {
 
 	public const DEFAULTS = array(
@@ -30,29 +57,41 @@ abstract class Field {
 	public const MULTIPLE_ABLE = false;
 
 
+	/**
+	 * @var FConfig
+	 */
 	protected array $config;
 	protected string $data_key;
+	protected string $current_id = '';
 	/**
-	 * @var string|array
+	 * @var mixed
 	 */
 	protected $user_passed_default = '';
 
 
+	/**
+	 * @param array<string, mixed> $config
+	 */
 	public function __construct( string $data_key, array $config = array() ) {
 
 		$this->data_key = $data_key;
 		$this->config   = $this->check( $config );
 
-		if ( method_exists( $this, 'initialize' ) ) {
-			$this->initialize();
-		}
+		$this->initialize();
 
 	}
 
 
+	/**
+	 * @param mixed $value
+	 */
 	abstract public function render( $value ): void;
 
 
+	/**
+	 * @param array<string, mixed> $config
+	 * @return FConfig
+	 */
 	protected function check( array $config ): array {
 
 		$config = MainHelper::fool_proof(
@@ -114,6 +153,7 @@ abstract class Field {
 				! is_array( $config['default'] ) ||
 				(
 					static::MULTIPLE_ABLE && $config['multiple'] &&
+					! empty( $config['default'] ) &&
 					(
 						! is_array( $config['default'][0] )
 					)
@@ -128,11 +168,13 @@ abstract class Field {
 	}
 
 
-	public function can_have_multiple_value( array $config = null ): bool {
+	protected function initialize(): void {}
 
-		if ( null === $config ) {
-			$config = $this->get_config();
-		}
+
+	/**
+	 * @param FConfig $config
+	 */
+	public function can_have_multiple_value( array $config ): bool {
 
 		return ( static::MULTIPLE_ABLE && (bool) $config['multiple'] ) || (bool) $config['repeatable'];
 
@@ -147,7 +189,10 @@ abstract class Field {
 
 
 	/**
-	 * @return array|mixed|null
+	 * @template K of string
+	 * @param K $key
+	 * @return (K is '' ? FConfig : FConfig[K]|null)
+	 * @phpstan-return (K is '' ? FConfig : (K is key-of<FConfig> ? FConfig[K] : null))
 	 */
 	public function get_config( string $key = '' ) {
 
@@ -174,6 +219,13 @@ abstract class Field {
 	}
 
 
+	public function set_current_id( string $current_id ): void {
+
+		$this->current_id = $current_id;
+
+	}
+
+
 	public function get_classname(): string {
 
 		$classes = array(
@@ -186,8 +238,15 @@ abstract class Field {
 	}
 
 
+	protected function required_attr(): string {
+
+		return $this->get_config( 'required' ) ? ' required="required"' : '';
+
+	}
+
+
 	/**
-	 * @return string|array
+	 * @return mixed
 	 */
 	public function clone_value() {
 
@@ -210,6 +269,9 @@ abstract class Field {
 	}
 
 
+	/**
+	 * @param mixed $value
+	 */
 	public function maybe_adjust( &$value ): void {
 
 		if ( ! $this->get_config( 'repeatable' ) ) {
@@ -220,14 +282,14 @@ abstract class Field {
 			$value = (array) $value;
 		}
 
-		if ( is_array( static::DEFAULT_VALUE ) && ! MainHelper::is_sequential( $value ) ) {
+		if ( is_array( static::DEFAULT_VALUE ) && ! empty( $value ) && ! MainHelper::is_sequential( $value ) ) {
 			$value = array( $value );
 		}
 
 		$current = count( $value );
 
 		if ( $current < $this->get_config( 'minimum' ) ) {
-			$balance = $this->get_config( 'minimum' ) - $current;
+			$balance = max( 0, (int) ( $this->get_config( 'minimum' ) - $current ) );
 			$value   = array_merge( $value, array_fill( $current, $balance, $this->clone_value() ) );
 		}
 

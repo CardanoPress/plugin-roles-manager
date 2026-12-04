@@ -16,10 +16,10 @@ use WP_User;
 
 class UserMeta extends BaseMeta {
 
+	protected string $object_type = 'user';
+
+
 	protected function initialize( array &$config ): void {
-
-		$config['object_type'] = 'user';
-
 	}
 
 
@@ -40,7 +40,8 @@ class UserMeta extends BaseMeta {
 	}
 
 
-	public function add_box( $user ) {
+	/** @param WP_User|string $user */
+	public function add_box( $user ): void {
 
 		$this->current_id = $user instanceof WP_User ? $user->ID : 0;
 

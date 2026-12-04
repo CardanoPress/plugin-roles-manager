@@ -10,6 +10,7 @@
 namespace CardanoPress\Dependencies\ThemePlate\Meta;
 
 use CardanoPress\Dependencies\ThemePlate\Core\Config;
+use CardanoPress\Dependencies\ThemePlate\Core\Fields;
 use CardanoPress\Dependencies\ThemePlate\Core\Form;
 use CardanoPress\Dependencies\ThemePlate\Core\Handler;
 use CardanoPress\Dependencies\ThemePlate\Core\Helper\BoxHelper;
@@ -18,6 +19,8 @@ use CardanoPress\Dependencies\ThemePlate\Core\Helper\FieldsHelper;
 abstract class BaseMeta extends Form {
 
 	protected int $current_id = 0;
+
+	protected string $object_type = '';
 
 
 	protected function register(): void {
@@ -33,7 +36,7 @@ abstract class BaseMeta extends Form {
 
 	protected function get_handler(): Handler {
 
-		return new MetaHandler( $this->config['object_type'] );
+		return new MetaHandler( $this->object_type );
 
 	}
 
@@ -45,6 +48,7 @@ abstract class BaseMeta extends Form {
 	}
 
 
+	/** @return array{action: string, name: string} */
 	protected function get_nonce_data( int $object_id ): array {
 
 		$form_id = $this->config['form_id'];
@@ -67,18 +71,22 @@ abstract class BaseMeta extends Form {
 
 	protected function can_save( int $object_id ): bool {
 
-		if ( null === $this->fields || ( defined( 'DOING_AUTOSAVE' ) && DOING_AUTOSAVE ) ) {
+		if ( ! $this->fields instanceof Fields || ( defined( 'DOING_AUTOSAVE' ) && DOING_AUTOSAVE ) ) {
 			return false;
 		}
 
 		$data = $this->get_nonce_data( $object_id );
 
-		return ! ( ! isset( $_POST[ $data['name'] ] ) || ! wp_verify_nonce( $_POST[ $data['name'] ], $data['action'] ) );
+		return isset( $_POST[ $data['name'] ] ) && wp_verify_nonce( $_POST[ $data['name'] ], $data['action'] );
 
 	}
 
 
 	protected function save( int $object_id ): void {
+
+		if ( ! $this->fields instanceof Fields ) {
+			return;
+		}
 
 		$config = $this->config;
 
@@ -89,7 +97,7 @@ abstract class BaseMeta extends Form {
 				continue;
 			}
 
-			$stored  = get_metadata( $config['object_type'], $object_id, $key, ! $field->get_config( 'repeatable' ) );
+			$stored  = get_metadata( $this->object_type, $object_id, $key, ! $field->get_config( 'repeatable' ) );
 			$updated = $_POST[ $this->fields_group_key() ][ $key ]; // phpcs:ignore WordPress.Security.NonceVerification
 
 			if ( is_array( $updated ) ) {
@@ -98,24 +106,28 @@ abstract class BaseMeta extends Form {
 			}
 
 			if ( $field->get_config( 'repeatable' ) ) {
-				delete_metadata( $config['object_type'], $object_id, $key );
+				delete_metadata( $this->object_type, $object_id, $key );
 
 				foreach ( $updated as $i => $value ) {
 					if ( 'i-x' === $i ) {
 						continue;
 					}
 
-					add_metadata( $config['object_type'], $object_id, $key, $value );
+					add_metadata( $this->object_type, $object_id, $key, $value );
 				}
 			} else {
-				if ( ( ! $stored && ! $updated ) || $stored === $updated ) {
+				if ( ! $stored && ! $updated ) {
+					continue;
+				}
+
+				if ( $stored === $updated ) {
 					continue;
 				}
 
 				if ( $updated ) {
-					update_metadata( $config['object_type'], $object_id, $key, $updated, $stored );
+					update_metadata( $this->object_type, $object_id, $key, $updated, $stored );
 				} else {
-					delete_metadata( $config['object_type'], $object_id, $key, $stored );
+					delete_metadata( $this->object_type, $object_id, $key, $stored );
 				}
 			}
 		}
@@ -130,9 +142,13 @@ abstract class BaseMeta extends Form {
 	}
 
 
+	/**
+	 * @param array<mixed> $data
+	 * @return array<mixed>
+	 */
 	public function build_schema( array $data ): array {
 
-		if ( null === $this->fields ) {
+		if ( ! $this->fields instanceof Fields ) {
 			return $data;
 		}
 
@@ -148,14 +164,14 @@ abstract class BaseMeta extends Form {
 
 	public function register_meta(): void {
 
-		if ( null === $this->fields ) {
+		if ( ! $this->fields instanceof Fields ) {
 			return;
 		}
 
 		$prefix = $this->config['data_prefix'];
-		$types  = property_exists( $this, 'locations' ) ? $this->locations : array( '' );
+		$types  = $this->locations ?? array( '' );
 
-		add_filter( "default_{$this->config['object_type']}_metadata", array( MetaHelpers::class, 'default' ), 10, 5 );
+		add_filter( "default_{$this->object_type}_metadata", array( MetaHelpers::class, 'default' ), 10, 5 );
 
 		foreach ( $this->fields->get_collection() as $field ) {
 			$args = FieldsHelper::get_schema( $field );
@@ -169,9 +185,9 @@ abstract class BaseMeta extends Form {
 			foreach ( $types as $type ) {
 				$args['object_subtype'] = $type;
 
-				add_filter( "themeplate_{$this->config['object_type']}_meta_{$field->data_key( $prefix )}_schema", array( $this, 'build_schema' ) );
+				add_filter( "themeplate_{$this->object_type}_meta_{$field->data_key( $prefix )}_schema", array( $this, 'build_schema' ) );
 
-				register_meta( $this->config['object_type'], $field->data_key( $prefix ), $args );
+				register_meta( $this->object_type, $field->data_key( $prefix ), $args );
 			}
 		}
 
