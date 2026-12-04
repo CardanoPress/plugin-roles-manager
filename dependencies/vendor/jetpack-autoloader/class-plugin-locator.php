@@ -5,7 +5,7 @@
  * @package automattic/jetpack-autoloader
  */
 
-namespace Automattic\Jetpack\Autoloader\jpedcaa6d862d2d115cdea4af22c5bd0eb\al2_12_0;
+namespace Automattic\Jetpack\Autoloader\jpedcaa6d862d2d115cdea4af22c5bd0eb\al6_0_4;
 
  // phpcs:ignore
 
@@ -39,7 +39,7 @@ class Plugin_Locator {
 	 */
 	public function find_current_plugin() {
 		// Escape from `vendor/__DIR__` to root plugin directory.
-		$plugin_directory = dirname( dirname( __DIR__ ) );
+		$plugin_directory = dirname( __DIR__, 2 );
 
 		// Use the path processor to ensure that this is an autoloader we're referencing.
 		$path = $this->path_processor->find_directory_with_autoloader( $plugin_directory, array() );
@@ -115,7 +115,7 @@ class Plugin_Locator {
 				break;
 		}
 
-		return $this->convert_plugins_to_paths( $plugin_slugs );
+		return $this->convert_plugins_to_paths( $plugin_slugs, true );
 	}
 
 	/**
@@ -124,10 +124,11 @@ class Plugin_Locator {
 	 * if they are plugin paths!
 	 *
 	 * @param string[] $plugins Plugin paths or slugs to filter.
+	 * @param bool     $safe_mode Reject plugins in unsafe paths.
 	 *
 	 * @return string[]
 	 */
-	private function convert_plugins_to_paths( $plugins ) {
+	private function convert_plugins_to_paths( $plugins, $safe_mode = false ) {
 		if ( ! is_array( $plugins ) || empty( $plugins ) ) {
 			return array();
 		}
@@ -137,12 +138,12 @@ class Plugin_Locator {
 
 		$plugin_paths = array();
 		foreach ( $plugins as $key => $value ) {
-			$path = $this->path_processor->find_directory_with_autoloader( $key, $path_constants );
+			$path = $this->path_processor->find_directory_with_autoloader( $key, $path_constants, $safe_mode );
 			if ( $path ) {
 				$plugin_paths[] = $path;
 			}
 
-			$path = $this->path_processor->find_directory_with_autoloader( $value, $path_constants );
+			$path = $this->path_processor->find_directory_with_autoloader( $value, $path_constants, $safe_mode );
 			if ( $path ) {
 				$plugin_paths[] = $path;
 			}

@@ -17,13 +17,22 @@ abstract class AbstractBlockfrost extends SharedBase implements BlockfrostInterf
     use Loggable;
 
     protected BlockfrostClient $client;
+    /**
+     * @var array{}|array{
+     *     status_code: int,
+     *     data: mixed[],
+     *     error?: string|mixed[],
+     * }
+     */
     protected array $lastResponse = [];
+
+    /** @var array<string, string> */
     protected static array $projectIds = [
         'mainnet' => '',
         'testnet' => '',
     ];
 
-    public function __construct(string $queryNetwork, LoggerInterface $logger = null)
+    public function __construct(string $queryNetwork, ?LoggerInterface $logger = null)
     {
         $projectId = $this->getProjectId($queryNetwork);
         $this->client = new BlockfrostClient($projectId);
@@ -63,19 +72,28 @@ abstract class AbstractBlockfrost extends SharedBase implements BlockfrostInterf
 
     public function request(string $endpoint, array $query = []): array
     {
-        $response = $this->client->request($endpoint, $query);
+        $response = $this->client->request('GET', $endpoint, compact('query'));
         $this->lastResponse = $response;
 
         if (200 !== $response['status_code'] || ! empty($response['error'])) {
-            $this->log($endpoint);
-            $this->log(print_r($query, true));
-            $this->log(print_r($response, true));
+            $this->log($this->maskProjectIds($endpoint));
+            $this->log($this->maskProjectIds(print_r($query, true)));
+            $this->log($this->maskProjectIds(print_r($response, true)));
         }
 
         return $response;
     }
 
-    public function getResponse(string $key = null)
+    /** The client masks only its own errors; the logged endpoint and query come from callers. */
+    private function maskProjectIds(string $text): string
+    {
+        $projectIds = array_filter(static::$projectIds, static fn (string $projectId): bool => '' !== $projectId);
+
+        return str_replace($projectIds, '[redacted]', $text);
+    }
+
+    /** @return mixed */
+    public function getResponse(?string $key = null)
     {
         if (null === $key) {
             return $this->lastResponse;

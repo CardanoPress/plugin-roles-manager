@@ -19,10 +19,10 @@ class PostMeta extends BaseMeta {
 	use HasLocation;
 
 
+	protected string $object_type = 'post';
+
+
 	protected function initialize( array &$config ): void {
-
-		$config['object_type'] = 'post';
-
 	}
 
 
@@ -53,7 +53,7 @@ class PostMeta extends BaseMeta {
 		add_meta_box(
 			$this->fields_group_key() . '_' . $config['form_id'],
 			$this->title,
-			function ( WP_Post $post ) {
+			function ( WP_Post $post ): void {
 				$this->layout_inside( (string) $post->ID );
 			},
 			null,

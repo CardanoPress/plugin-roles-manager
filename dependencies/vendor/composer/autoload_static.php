@@ -12,37 +12,37 @@ class ComposerStaticInitedcaa6d862d2d115cdea4af22c5bd0eb
     );
 
     public static $prefixLengthsPsr4 = array (
-        'C' => 
+        'C' =>
         array (
             'CardanoPress\\RolesManager\\Dependencies\\' => 39,
             'CardanoPress\\RolesManager\\' => 26,
             'CardanoPress\\Dependencies\\' => 26,
             'CardanoPress\\' => 13,
         ),
-        'A' => 
+        'A' =>
         array (
             'Automattic\\Jetpack\\Autoloader\\' => 30,
         ),
     );
 
     public static $prefixDirsPsr4 = array (
-        'CardanoPress\\RolesManager\\Dependencies\\' => 
+        'CardanoPress\\RolesManager\\Dependencies\\' =>
         array (
             0 => __DIR__ . '/../..' . '/',
         ),
-        'CardanoPress\\RolesManager\\' => 
+        'CardanoPress\\RolesManager\\' =>
         array (
             0 => __DIR__ . '/../..' . '/../src',
         ),
-        'CardanoPress\\Dependencies\\' => 
+        'CardanoPress\\Dependencies\\' =>
         array (
             0 => __DIR__ . '/..' . '/cardanopress/framework/dependencies',
         ),
-        'CardanoPress\\' => 
+        'CardanoPress\\' =>
         array (
             0 => __DIR__ . '/..' . '/cardanopress/framework/src',
         ),
-        'Automattic\\Jetpack\\Autoloader\\' => 
+        'Automattic\\Jetpack\\Autoloader\\' =>
         array (
             0 => __DIR__ . '/..' . '/automattic/jetpack-autoloader/src',
         ),

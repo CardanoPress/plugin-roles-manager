@@ -15,12 +15,13 @@ use CardanoPress\Dependencies\ThemePlate\Core\Helper\MetaHelper;
 
 class MenuMeta extends BaseMeta {
 
+	/** @var string[] */
 	protected array $locations = array();
+
+	protected string $object_type = 'post';
 
 
 	protected function initialize( array &$config ): void {
-
-		$config['object_type'] = 'post';
 
 		$this->locations = array( 'nav_menu_item' );
 
@@ -47,7 +48,7 @@ class MenuMeta extends BaseMeta {
 	}
 
 
-	public function add_box( string $item_id ) {
+	public function add_box( string $item_id ): void {
 
 		$this->current_id = (int) $item_id;
 

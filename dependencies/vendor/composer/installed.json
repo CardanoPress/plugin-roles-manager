@@ -2,40 +2,41 @@
     "packages": [
         {
             "name": "automattic/jetpack-autoloader",
-            "version": "v2.12.0",
-            "version_normalized": "2.12.0.0",
+            "version": "v6.0.4",
+            "version_normalized": "6.0.4.0",
             "source": {
                 "type": "git",
                 "url": "https://github.com/Automattic/jetpack-autoloader.git",
-                "reference": "632b69cfc73ed5505f2b03165e7f68d414d0da12"
+                "reference": "d7ac81dbe5c7ef4ad32fffe32a584d6b111b2440"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/Automattic/jetpack-autoloader/zipball/632b69cfc73ed5505f2b03165e7f68d414d0da12",
-                "reference": "632b69cfc73ed5505f2b03165e7f68d414d0da12",
+                "url": "https://api.github.com/repos/Automattic/jetpack-autoloader/zipball/d7ac81dbe5c7ef4ad32fffe32a584d6b111b2440",
+                "reference": "d7ac81dbe5c7ef4ad32fffe32a584d6b111b2440",
                 "shasum": ""
             },
             "require": {
-                "composer-plugin-api": "^1.1 || ^2.0"
+                "composer-plugin-api": "^2.2",
+                "php": ">=7.4"
             },
             "require-dev": {
-                "automattic/jetpack-changelogger": "^3.3.11",
-                "yoast/phpunit-polyfills": "1.1.0"
+                "automattic/phpunit-select-config": "^1.0.12",
+                "composer/composer": "^2.2",
+                "yoast/phpunit-polyfills": "^4.0.0"
             },
-            "time": "2023-09-28T18:33:34+00:00",
+            "time": "2026-11-16T15:45:09+00:00",
             "type": "composer-plugin",
             "extra": {
-                "autotagger": true,
                 "class": "Automattic\\Jetpack\\Autoloader\\CustomAutoloaderPlugin",
                 "mirror-repo": "Automattic/jetpack-autoloader",
+                "branch-alias": {
+                    "dev-trunk": "6.0.x-dev"
+                },
                 "changelogger": {
                     "link-template": "https://github.com/Automattic/jetpack-autoloader/compare/v${old}...v${new}"
                 },
                 "version-constants": {
                     "::VERSION": "src/AutoloadGenerator.php"
-                },
-                "branch-alias": {
-                    "dev-trunk": "2.12.x-dev"
                 }
             },
             "installation-source": "dist",
@@ -61,23 +62,23 @@
                 "wordpress"
             ],
             "support": {
-                "source": "https://github.com/Automattic/jetpack-autoloader/tree/v2.12.0"
+                "source": "https://github.com/Automattic/jetpack-autoloader/tree/v6.0.4"
             },
             "install-path": "../automattic/jetpack-autoloader"
         },
         {
             "name": "cardanopress/framework",
-            "version": "v2.11.0",
-            "version_normalized": "2.11.0.0",
+            "version": "v2.19.0",
+            "version_normalized": "2.19.0.0",
             "source": {
                 "type": "git",
                 "url": "https://github.com/CardanoPress/framework.git",
-                "reference": "21c190cf93dfd28242090978f1ddf2af34dbad09"
+                "reference": "b80892f8ebc524ccf4971150959b052cc0aa18fb"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/CardanoPress/framework/zipball/21c190cf93dfd28242090978f1ddf2af34dbad09",
-                "reference": "21c190cf93dfd28242090978f1ddf2af34dbad09",
+                "url": "https://api.github.com/repos/CardanoPress/framework/zipball/b80892f8ebc524ccf4971150959b052cc0aa18fb",
+                "reference": "b80892f8ebc524ccf4971150959b052cc0aa18fb",
                 "shasum": ""
             },
             "require": {
@@ -85,10 +86,11 @@
                 "php": "^7.4|^8.2"
             },
             "require-dev": {
-                "automattic/jetpack-autoloader": "^2.12",
+                "automattic/jetpack-autoloader": "^5.0",
+                "coenjacobs/mozart": "^0.7.1",
                 "themeplate/tester": "^2.1"
             },
-            "time": "2025-03-24T07:31:48+00:00",
+            "time": "2026-12-04T07:11:24+00:00",
             "type": "library",
             "installation-source": "dist",
             "autoload": {
@@ -96,8 +98,8 @@
                     "dependencies/compatibility.php"
                 ],
                 "psr-4": {
-                    "CardanoPress\\": "src/",
-                    "CardanoPress\\Dependencies\\": "dependencies/"
+                    "CardanoPress\\": "src",
+                    "CardanoPress\\Dependencies\\": "dependencies"
                 }
             },
             "notification-url": "https://packagist.org/downloads/",
@@ -121,33 +123,33 @@
             ],
             "support": {
                 "issues": "https://github.com/CardanoPress/framework/issues",
-                "source": "https://github.com/CardanoPress/framework/tree/v2.11.0"
+                "source": "https://github.com/CardanoPress/framework/tree/v2.19.0"
             },
             "install-path": "../cardanopress/framework"
         },
         {
             "name": "kermage/external-update-manager",
-            "version": "v2.6.1",
-            "version_normalized": "2.6.1.0",
+            "version": "v3.1.0",
+            "version_normalized": "3.1.0.0",
             "source": {
                 "type": "git",
                 "url": "https://github.com/kermage/External-Update-Manager.git",
-                "reference": "21e05094e7c53efda35f5ced6362fb6d2d68486f"
+                "reference": "03850c4729a796e49ef6b02e78df0182079a3d12"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/kermage/External-Update-Manager/zipball/21e05094e7c53efda35f5ced6362fb6d2d68486f",
-                "reference": "21e05094e7c53efda35f5ced6362fb6d2d68486f",
+                "url": "https://api.github.com/repos/kermage/External-Update-Manager/zipball/03850c4729a796e49ef6b02e78df0182079a3d12",
+                "reference": "03850c4729a796e49ef6b02e78df0182079a3d12",
                 "shasum": ""
             },
             "require": {
                 "ext-json": "*",
-                "php": ">=5.6.0"
+                "php": "^7.4|^8.2"
             },
             "require-dev": {
                 "themeplate/tester": "^2.2"
             },
-            "time": "2025-03-24T15:38:33+00:00",
+            "time": "2026-12-04T04:21:54+00:00",
             "type": "wordpress-dropin",
             "installation-source": "dist",
             "autoload": {
@@ -172,7 +174,7 @@
             ],
             "support": {
                 "issues": "https://github.com/kermage/External-Update-Manager/issues",
-                "source": "https://github.com/kermage/External-Update-Manager/tree/v2.6.1"
+                "source": "https://github.com/kermage/External-Update-Manager/tree/v3.1.0"
             },
             "install-path": "../kermage/external-update-manager"
         }

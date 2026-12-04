@@ -20,6 +20,9 @@ class Fields {
 	protected array $collection;
 
 
+	/**
+	 * @param array<Field|mixed> $collection
+	 */
 	public function __construct( array $collection ) {
 
 		$this->collection = $this->filter( $collection );
@@ -28,6 +31,7 @@ class Fields {
 
 
 	/**
+	 * @param array<Field|mixed> $fields
 	 * @return Field[]
 	 */
 	protected function filter( array $fields ): array {
@@ -41,7 +45,11 @@ class Fields {
 				continue;
 			}
 
-			if ( ! is_array( $field ) || empty( $field ) ) {
+			if ( ! is_array( $field ) ) {
+				continue;
+			}
+
+			if ( array() === $field ) {
 				continue;
 			}
 
@@ -62,9 +70,18 @@ class Fields {
 	}
 
 
-	public function layout( Field $field, $value ): void {
+	/**
+	 * @param mixed $value
+	 */
+	public function layout( Field $field, $value, string $current_id = '' ): void {
 
 		$field->maybe_adjust( $value );
+
+		$field->set_current_id( $current_id );
+
+		if ( ! MetaHelper::should_display( $field->get_config(), $current_id ) ) {
+			return;
+		}
 
 		$field_config = $field->get_config();
 
@@ -79,7 +96,7 @@ class Fields {
 				echo '</div>';
 			}
 
-			echo '<div class="field-input' . ( esc_attr( $field->get_config( 'repeatable' ) ) ? ' repeatable' : '' ) . '" data-min="' . esc_attr( $field->get_config( 'minimum' ) ) . '" data-max="' . esc_attr( $field->get_config( 'maximum' ) ) . '">';
+			echo '<div class="field-input' . ( esc_attr( $field->get_config( 'repeatable' ) ? ' repeatable' : '' ) ) . '" data-min="' . esc_attr( (string) $field->get_config( 'minimum' ) ) . '" data-max="' . esc_attr( (string) $field->get_config( 'maximum' ) ) . '">';
 				if ( ! $field->get_config( 'repeatable' ) ) {
 					$field->render( $value );
 				} else {
@@ -100,17 +117,27 @@ class Fields {
 				echo ! empty( $field->get_config( 'information' ) ) ? '<p class="description">' . $field->get_config( 'information' ) . '</p>' : ''; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
 			echo '</div>';
 		echo '</div>';
-		/* phpcs:enable */
+		/* phpcs:enable Generic.WhiteSpace.ScopeIndent.IncorrectExact */
 
 	}
 
 
+	/**
+	 * @param mixed $value
+	 */
 	protected function cloner( Field $field, $value, bool $last = false ): void {
+
+		global $wp_version;
 
 		echo '<div class="themeplate-clone' . ( $last ? ' hidden' : '' ) . '">';
 			echo '<div class="themeplate-handle"></div>';
 			$field->render( $value );
+
+		if ( version_compare( $wp_version ?? '0', '6.9', '<' ) ) {
 			echo '<button type="button" class="button-link attachment-close media-modal-icon"><span class="screen-reader-text">Remove</span></button>';
+		} else {
+			echo '<button type="button" class="button-link attachment-close"><span class="media-modal-icon" aria-hidden="true"></span><span class="screen-reader-text">Remove</span></button>';
+		}
 
 		if ( 'group' === $field->get_config( 'type' ) ) {
 			echo '<fieldset class="themeplate-mover">';
