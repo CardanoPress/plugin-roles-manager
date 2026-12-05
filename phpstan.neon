@@ -12,6 +12,6 @@ parameters:
     - %currentWorkingDirectory%/.cache/wordpress
     - %currentWorkingDirectory%/.cache/wordpress-tests-lib
     - %currentWorkingDirectory%/dependencies
-    - %currentWorkingDirectory%/../cardanopress
+    - %currentWorkingDirectory%/.cache/cardanopress
   dynamicConstantNames:
     - CP_ROLES_MANAGER_FILE
