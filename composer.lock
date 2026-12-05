@@ -3890,21 +3890,22 @@
         },
         {
             "name": "themeplate/cli",
-            "version": "v1.0.1",
+            "version": "v1.5.0",
             "source": {
                 "type": "git",
                 "url": "https://github.com/ThemePlate/CLI.git",
-                "reference": "65fb8e5d744e76060a54f5ff53ca47dff754fe59"
+                "reference": "d5dfd066b1a54febb1a114477fc4aeba49d06ce4"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/ThemePlate/CLI/zipball/65fb8e5d744e76060a54f5ff53ca47dff754fe59",
-                "reference": "65fb8e5d744e76060a54f5ff53ca47dff754fe59",
+                "url": "https://api.github.com/repos/ThemePlate/CLI/zipball/d5dfd066b1a54febb1a114477fc4aeba49d06ce4",
+                "reference": "d5dfd066b1a54febb1a114477fc4aeba49d06ce4",
                 "shasum": ""
             },
             "require": {
                 "php": "^7.4|^8.2",
-                "symfony/console": "^5.4|^7.0"
+                "symfony/console": "^5.4|^7.0",
+                "symfony/process": "^5.4|^7.0"
             },
             "require-dev": {
                 "themeplate/tester": "^2.0"
@@ -3919,6 +3920,9 @@
                 }
             },
             "autoload": {
+                "files": [
+                    "./commands.php"
+                ],
                 "psr-4": {
                     "ThemePlate\\CLI\\": "src"
                 }
@@ -3936,9 +3940,9 @@
             "description": "The command-line interface for ThemePlate",
             "support": {
                 "issues": "https://github.com/ThemePlate/CLI/issues",
-                "source": "https://github.com/ThemePlate/CLI/tree/v1.0.1"
+                "source": "https://github.com/ThemePlate/CLI/tree/v1.5.0"
             },
-            "time": "2025-02-27T15:57:43+00:00"
+            "time": "2026-12-05T06:26:34+00:00"
         },
         {
             "name": "themeplate/tester",
