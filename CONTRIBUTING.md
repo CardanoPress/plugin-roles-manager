@@ -54,7 +54,7 @@ To rerun, use Re-run jobs on the run page, or `gh run rerun <run-id> --failed`. 
 
 Refresh both in the same change:
 
-1. Run `composer update`.
+1. Run `composer update themeplate/tester coenjacobs/mozart --with-all-dependencies`. Name the packages: a bare `composer update` also moves CardanoPress past the minimum release that `composer.json` declares and `composer.lock` pins. Raise that constraint and pin only in a change that needs a newer CardanoPress.
 2. Read the locked stubs version with `composer show php-stubs/wordpress-stubs`.
 3. In the `setup` script in `composer.json`, set `--wp-version` to the latest WordPress `X.Y.Z` release of the same `X.Y` minor.
 4. Delete `.cache/wordpress`, `.cache/wordpress-tests-lib` and `.cache/wp-tests-config.php`, then run `composer run setup` with your database settings. Check that `.cache/wordpress/wp-includes/version.php` reports the pinned version: setup matches it as a prefix against the releases wordpress.org currently offers, so a pin such as `6.9.1` could install `6.9.12`.
