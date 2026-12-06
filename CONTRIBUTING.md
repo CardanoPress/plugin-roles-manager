@@ -54,11 +54,13 @@ To rerun, use Re-run jobs on the run page, or `gh run rerun <run-id> --failed`. 
 
 Refresh both in the same change:
 
-1. Run `composer update --no-blocking`.
+1. Run `composer update`.
 2. Read the locked stubs version with `composer show php-stubs/wordpress-stubs`.
 3. In the `setup` script in `composer.json`, set `--wp-version` to the latest WordPress `X.Y.Z` release of the same `X.Y` minor.
 4. Delete `.cache/wordpress`, `.cache/wordpress-tests-lib` and `.cache/wp-tests-config.php`, then run `composer run setup` with your database settings. Check that `.cache/wordpress/wp-includes/version.php` reports the pinned version: setup matches it as a prefix against the releases wordpress.org currently offers, so a pin such as `6.9.1` could install `6.9.12`.
 5. Run `composer run lint`, `composer run analyse` and `composer run test`.
 6. Commit `composer.json` and `composer.lock` together.
 
-`composer update` needs `--no-blocking` because `coenjacobs/mozart` requires `league/flysystem` 1.x, which Composer blocks for security advisories with no fixed 1.x release. Mozart is a development-only build tool and flysystem is never shipped. Installing from the lock does not need the flag.
+`composer update` needs the advisory waiver in `composer.json` (`config.audit.ignore`). `coenjacobs/mozart` 0.7.1 requires `league/flysystem` 1.x, and Composer blocks every 1.x release for advisory `PKSA-w9tt-7782-78jx`, which has no fixed 1.x release. Mozart is a development-only build tool and flysystem is never shipped. The waiver is limited to that one advisory, and to blocking only (`"apply": "block"`): security blocking stays on for every other advisory, and `composer audit` still reports this one. Installing from the lock does not need the waiver.
+
+Keep the waiver in the `audit.ignore` form, and add no `policy.advisories` key. Once that key is set, Composer ignores the `audit` advisory settings. Composer 2.11 and later also include the `policy` block in the lock's content hash while 2.10 does not, so a lock written on one would show as out of date on the other. Remove the waiver once mozart no longer needs flysystem 1.x.
