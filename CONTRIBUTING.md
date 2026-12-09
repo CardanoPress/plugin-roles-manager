@@ -28,7 +28,7 @@ composer run analyse
 composer run test
 ```
 
-The tests drop and recreate the WordPress tables in the configured database on every run, so give them a database of their own. The repository has no test cases yet, so `composer run test` only proves the suite boots; it starts counting once tests land.
+The tests drop and recreate the WordPress tables in the configured database on every run, so give them a database of their own.
 
 Use `composer install`, never `composer update`, for day-to-day work, so the locked tools stay in place.
 
