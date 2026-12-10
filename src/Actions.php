@@ -17,6 +17,9 @@ class Actions implements HookInterface
 {
     protected Application $application;
 
+    /** The user whose wallet core is checking. Core reports that wallet's assets right after. */
+    protected ?WP_User $checkedUser = null;
+
     public function __construct()
     {
         $this->application = Application::getInstance();
@@ -30,6 +33,7 @@ class Actions implements HookInterface
 
     public function checkWallet(WP_User $user): void
     {
+        $this->checkedUser = $user;
         $userProfile = new Profile($user);
         $conditions = array_filter($this->application->option('stake_address_access'), function ($access) {
             return (
@@ -48,9 +52,8 @@ class Actions implements HookInterface
         }
     }
 
-    protected function checkTokenQuantityAccess(string $id, int $quantity): void
+    protected function checkTokenQuantityAccess(Profile $userProfile, string $id, int $quantity): void
     {
-        $userProfile = new Profile(wp_get_current_user());
         $conditions = array_filter($this->application->option('token_quantity_access'), function ($access) {
             return (
                 ! empty($access['role']) &&
@@ -72,9 +75,8 @@ class Actions implements HookInterface
         }
     }
 
-    protected function checkTokenAttributeAccess(array $data): void
+    protected function checkTokenAttributeAccess(Profile $userProfile, array $data): void
     {
-        $userProfile = new Profile(wp_get_current_user());
         $conditions = array_filter($this->application->option('token_attribute_access'), function ($access) {
             return (
                 ! empty($access['role']) &&
@@ -111,16 +113,28 @@ class Actions implements HookInterface
 
     public function checkAssets(string $stakeAddress, array $response): void
     {
+        // The hourly re-check runs with no current user, so the roles go to the checked user, through
+        // the same object core saves its own role changes with.
+        if (null === $this->checkedUser) {
+            return;
+        }
+
+        $userProfile = new Profile($this->checkedUser);
+
+        if ($userProfile->connectedStake() !== $stakeAddress) {
+            return;
+        }
+
         $queryNetwork = WalletHelper::getNetworkFromStake($stakeAddress);
         $blockfrost = new Blockfrost($queryNetwork);
 
         foreach ($response as $asset) {
-            $this->checkTokenQuantityAccess($asset['unit'], $asset['quantity']);
+            $this->checkTokenQuantityAccess($userProfile, $asset['unit'], $asset['quantity']);
 
             $data = $blockfrost->specificAsset($asset['unit']);
 
             if (! empty($data)) {
-                $this->checkTokenAttributeAccess($data);
+                $this->checkTokenAttributeAccess($userProfile, $data);
             }
         }
     }
