@@ -8,7 +8,6 @@
   "requires"       : "5.9.0",
   "tested"         : "7.2.99",
   "requires_php"   : "7.4",
-  "upgrade_notice" : "The next major version of CardanoPress - Roles Manager requires PHP 8.2 or higher; update PHP before updating to it.",
   "sections"       : {
     "description"  : "<p>A CardanoPress extension for managing roles and capabilities.</p>"
   }
