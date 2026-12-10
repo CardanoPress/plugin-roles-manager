@@ -18,7 +18,7 @@ use CardanoPress\Dependencies\Psr\Http\Message\RequestInterface;
 $root = dirname(__DIR__);
 $bundle = $root . '/dependencies/';
 $expected = [
-    'cardanopress/framework' => '2.19.3',
+    'cardanopress/framework' => '2.19.4',
     'kermage/external-update-manager' => '3.1.0',
 ];
 
