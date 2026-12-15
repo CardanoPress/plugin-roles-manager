@@ -13,7 +13,7 @@
  * Text Domain: cardanopress-roles-manager
  *
  * Requires at least: 5.9
- * Requires PHP:      7.4
+ * Requires PHP:      8.2
  *
  * Requires Plugins: cardanopress
  *
@@ -26,9 +26,6 @@ if (! defined('ABSPATH')) {
     exit;
 }
 
-use CardanoPress\RolesManager\Application;
-use CardanoPress\RolesManager\Installer;
-
 /* ==================================================
 Global constants
 ================================================== */
@@ -37,30 +34,36 @@ if (! defined('CP_ROLES_MANAGER_FILE')) {
     define('CP_ROLES_MANAGER_FILE', __FILE__);
 }
 
-// Load the main plugin class
-require_once plugin_dir_path(CP_ROLES_MANAGER_FILE) . 'dependencies/vendor/autoload_packages.php';
+/*
+ * The bundled framework needs PHP 8.2. Below it nothing else loads: a function declared at the top level
+ * of this file would exist even after an early return.
+ */
+// @phpstan-ignore if.alwaysFalse (PHPStan analyses for PHP 8.2 and up, the versions this check lets through)
+if (version_compare(PHP_VERSION, '8.2', '<')) {
+    function cpRolesManagerRequiresPhp(): void
+    {
+        if (! current_user_can(is_network_admin() ? 'manage_network_plugins' : 'activate_plugins')) {
+            return;
+        }
 
-// Instantiate the updater
-// Releases that need PHP 8.2 are offered only through their own feed, so sites on older PHP stay on this line.
-EUM_Handler::run(
-    CP_ROLES_MANAGER_FILE,
-    sprintf(
-        'https://raw.githubusercontent.com/CardanoPress/plugin-roles-manager/main/%s.json',
-        PHP_VERSION_ID >= 80200 ? 'update-data-php82' : 'update-data'
-    )
-);
-
-function cpRolesManager(): Application
-{
-    static $application;
-
-    if (null === $application) {
-        $application = new Application(CP_ROLES_MANAGER_FILE);
+        printf(
+            '<div class="notice notice-error"><p>%s</p></div>',
+            esc_html(
+                sprintf(
+                    /* translators: 1: required PHP version, 2: current PHP version, 3: last version for older PHP */
+                    __('CardanoPress - Roles Manager 1.0 needs PHP %1$s or higher, and this site runs PHP %2$s. Roles Manager stays inactive until PHP is updated, or reinstall Roles Manager %3$s.', 'cardanopress-roles-manager'), // phpcs:ignore Generic.Files.LineLength.TooLong
+                    '8.2',
+                    PHP_VERSION,
+                    '0.3.4'
+                )
+            )
+        );
     }
 
-    return $application;
+    add_action('admin_notices', 'cpRolesManagerRequiresPhp');
+    add_action('network_admin_notices', 'cpRolesManagerRequiresPhp');
+
+    return;
 }
 
-// Instantiate
-cpRolesManager()->setupHooks();
-(new Installer(cpRolesManager()))->setupHooks();
+require_once __DIR__ . '/bootstrap.php';

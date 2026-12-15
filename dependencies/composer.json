@@ -1,5 +1,8 @@
 {
   "config": {
+    "platform": {
+      "php": "8.2"
+    },
     "allow-plugins": {
       "automattic/jetpack-autoloader": true
     }
@@ -7,10 +10,10 @@
   "minimum-stability": "stable",
   "prefer-stable": true,
   "require": {
-    "php": "^7.4|^8.2",
+    "php": "^8.2",
     "ext-json": "*",
-    "automattic/jetpack-autoloader": "^6.0",
-    "cardanopress/framework": "^2.19.0",
+    "automattic/jetpack-autoloader": "6.0.4",
+    "cardanopress/framework": "^3.0",
     "kermage/external-update-manager": "^3.1"
   },
   "autoload": {

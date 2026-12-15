@@ -15,10 +15,25 @@ use WP_User;
 
 class Actions implements HookInterface
 {
+    /** User option listing the roles Roles Manager gave, the only roles it ever takes back. */
+    public const GIVEN_ROLES = 'cp_roles_manager_given_roles';
+
+    /** Core reads a wallet's assets in pages of this size, and stops at the first shorter page. */
+    protected const ASSETS_PAGE_SIZE = 100;
+
     protected Application $application;
 
     /** The user whose wallet core is checking. Core reports that wallet's assets right after. */
     protected ?WP_User $checkedUser = null;
+
+    /** Core's chain client for the check, which holds the status of each asset page it reports. */
+    protected ?Blockfrost $chain = null;
+
+    /** @var string[] the roles the rules grant in the check so far */
+    protected array $granted = [];
+
+    /** Whether every chain request of the check so far succeeded. */
+    protected bool $complete = true;
 
     public function __construct()
     {
@@ -27,14 +42,29 @@ class Actions implements HookInterface
 
     public function setupHooks(): void
     {
-        add_action('cardanopress_wallet_status_checks', [$this, 'checkWallet']);
+        add_action('cardanopress_wallet_status_checks', [$this, 'checkWallet'], 10, 2);
         add_action('cardanopress_associated_assets', [$this, 'checkAssets'], 10, 2);
     }
 
-    public function checkWallet(WP_User $user): void
+    public function checkWallet(WP_User $user, ?Blockfrost $chain = null): void
     {
+        // The hourly re-check runs every user through the same instance.
         $this->checkedUser = $user;
+        $this->chain = $chain;
+        $this->granted = [];
+        $this->complete = true;
+
         $userProfile = new Profile($user);
+
+        // Nothing is granted, so the recorded roles go too, or a holder could keep them through a test wallet.
+        if (! $this->canHandleRoles($userProfile->connectedNetwork())) {
+            $this->checkedUser = null;
+
+            $this->takeBackUngrantedRoles($userProfile);
+
+            return;
+        }
+
         $conditions = array_filter($this->application->option('stake_address_access'), function ($access) {
             return (
                 ! empty($access['role']) &&
@@ -44,12 +74,74 @@ class Actions implements HookInterface
         $accessIds = array_column($conditions, 'id');
 
         foreach (array_keys($accessIds, $userProfile->connectedStake(), true) as $index) {
-            if ($userProfile->hasRole($conditions[$index]['role'])) {
-                continue;
-            }
-
-            $userProfile->addRole($conditions[$index]['role']);
+            $this->grantRole($userProfile, $conditions[$index]['role']);
         }
+    }
+
+    /** Roles go to mainnet wallets only, unless the site allows test networks, as with core's own role rules. */
+    protected function canHandleRoles(string $network): bool
+    {
+        return 'mainnet' === $network || (bool) apply_filters('cardanopress_allow_testnet_roles', false);
+    }
+
+    protected function grantRole(Profile $userProfile, string $role): void
+    {
+        $this->granted[] = $role;
+
+        // A role the user already holds came from elsewhere, or before roles were recorded, so it is not recorded.
+        if ($userProfile->hasRole($role)) {
+            return;
+        }
+
+        $userProfile->addRole($role);
+
+        $userId = $userProfile->getData('ID');
+        $given = $this->givenRoles($userId);
+
+        if (! in_array($role, $given, true)) {
+            $given[] = $role;
+
+            update_user_option($userId, self::GIVEN_ROLES, $given);
+        }
+    }
+
+    /** @return string[] */
+    protected function givenRoles(int $userId): array
+    {
+        $given = get_user_option(self::GIVEN_ROLES, $userId);
+
+        return is_array($given) ? $given : [];
+    }
+
+    /** Take back each recorded role the rules no longer grant, whether or not the user still holds it. */
+    protected function takeBackUngrantedRoles(Profile $userProfile): void
+    {
+        $userId = $userProfile->getData('ID');
+        $given = $this->givenRoles($userId);
+        $kept = array_values(array_intersect($given, $this->granted));
+
+        if ($kept === $given) {
+            return;
+        }
+
+        foreach (array_diff($given, $kept) as $role) {
+            $userProfile->removeRole($role);
+        }
+
+        if (empty($kept)) {
+            delete_user_option($userId, self::GIVEN_ROLES);
+        } else {
+            update_user_option($userId, self::GIVEN_ROLES, $kept);
+        }
+    }
+
+    /** Core before 1.36.4 cannot tell a failed request from an empty answer, so a check there is never complete. */
+    protected function succeeded(?Blockfrost $chain): bool
+    {
+        return null !== $chain &&
+            // @phpstan-ignore function.alreadyNarrowedType (the analysed core is newer)
+            method_exists($chain, 'lastStatus') &&
+            200 === $chain->lastStatus();
     }
 
     protected function checkTokenQuantityAccess(Profile $userProfile, string $id, int $quantity): void
@@ -64,20 +156,17 @@ class Actions implements HookInterface
         $accessIds = array_column($conditions, 'id');
 
         foreach (array_keys($accessIds, $id, true) as $index) {
-            if (
-                $userProfile->hasRole($conditions[$index]['role']) ||
-                $quantity < $conditions[$index]['count']
-            ) {
+            if ($quantity < $conditions[$index]['count']) {
                 continue;
             }
 
-            $userProfile->addRole($conditions[$index]['role']);
+            $this->grantRole($userProfile, $conditions[$index]['role']);
         }
     }
 
-    protected function checkTokenAttributeAccess(Profile $userProfile, array $data): void
+    protected function tokenAttributeConditions(): array
     {
-        $conditions = array_filter($this->application->option('token_attribute_access'), function ($access) {
+        return array_filter($this->application->option('token_attribute_access'), function ($access) {
             return (
                 ! empty($access['role']) &&
                 ! empty($access['id']) &&
@@ -86,13 +175,16 @@ class Actions implements HookInterface
                 ! empty($access['value'])
             );
         });
+    }
 
-        foreach ($conditions as $condition) {
-            if ($userProfile->hasRole($condition['role']) || ! $this->tokenConditionMet($data, $condition)) {
+    protected function checkTokenAttributeAccess(Profile $userProfile, array $data): void
+    {
+        foreach ($this->tokenAttributeConditions() as $condition) {
+            if (! $this->tokenConditionMet($data, $condition)) {
                 continue;
             }
 
-            $userProfile->addRole($condition['role']);
+            $this->grantRole($userProfile, $condition['role']);
         }
     }
 
@@ -125,17 +217,32 @@ class Actions implements HookInterface
             return;
         }
 
+        $this->complete = $this->complete && $this->succeeded($this->chain);
         $queryNetwork = WalletHelper::getNetworkFromStake($stakeAddress);
         $blockfrost = new Blockfrost($queryNetwork);
+        // An asset's details matter only to an attribute rule, and a unit starts with its 56-character policy ID.
+        $attributePolicies = array_column($this->tokenAttributeConditions(), 'id');
 
         foreach ($response as $asset) {
-            $this->checkTokenQuantityAccess($userProfile, $asset['unit'], $asset['quantity']);
+            // Quantities arrive as strings and can exceed PHP_INT_MAX; the cast caps them there.
+            $this->checkTokenQuantityAccess($userProfile, $asset['unit'], (int) $asset['quantity']);
+
+            if (! in_array(substr($asset['unit'], 0, 56), $attributePolicies, true)) {
+                continue;
+            }
 
             $data = $blockfrost->specificAsset($asset['unit']);
+            $this->complete = $this->complete && $this->succeeded($blockfrost);
 
             if (! empty($data)) {
                 $this->checkTokenAttributeAccess($userProfile, $data);
             }
+        }
+
+        // Only the last page knows every grant. A full page is not the last, or core stopped at its page cap
+        // with assets left unread, so nothing is taken back then.
+        if (count($response) < self::ASSETS_PAGE_SIZE && $this->complete) {
+            $this->takeBackUngrantedRoles($userProfile);
         }
     }
 }
