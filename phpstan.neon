@@ -6,8 +6,10 @@ parameters:
     analyseAndScan:
       - vendor
       - tests/bundled-dependencies.php
+      - tests/smoke74.php
   scanFiles:
     - cardanopress-roles-manager.php
+    - bootstrap.php
   scanDirectories:
     - %currentWorkingDirectory%/.cache/wordpress
     - %currentWorkingDirectory%/.cache/wordpress-tests-lib

@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "b4b5ab486989521a8f22c033e31b29e7",
+    "content-hash": "8678642ce9fb865438ae1e484afe99db",
     "packages": [
         {
             "name": "automattic/jetpack-autoloader",
@@ -71,21 +71,21 @@
         },
         {
             "name": "cardanopress/framework",
-            "version": "v2.19.4",
+            "version": "v3.0.0",
             "source": {
                 "type": "git",
                 "url": "https://github.com/CardanoPress/framework.git",
-                "reference": "ee9f14a782977a4847d84c74c1f31ec78e16cee0"
+                "reference": "12d6c64e3b013aa6da191f3299408d06e9a64356"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/CardanoPress/framework/zipball/ee9f14a782977a4847d84c74c1f31ec78e16cee0",
-                "reference": "ee9f14a782977a4847d84c74c1f31ec78e16cee0",
+                "url": "https://api.github.com/repos/CardanoPress/framework/zipball/12d6c64e3b013aa6da191f3299408d06e9a64356",
+                "reference": "12d6c64e3b013aa6da191f3299408d06e9a64356",
                 "shasum": ""
             },
             "require": {
                 "ext-json": "*",
-                "php": "^7.4|^8.2"
+                "php": "^8.2"
             },
             "require-dev": {
                 "automattic/jetpack-autoloader": "^5.0",
@@ -123,9 +123,9 @@
             ],
             "support": {
                 "issues": "https://github.com/CardanoPress/framework/issues",
-                "source": "https://github.com/CardanoPress/framework/tree/v2.19.4"
+                "source": "https://github.com/CardanoPress/framework/tree/v3.0.0"
             },
-            "time": "2026-12-10T23:05:58+00:00"
+            "time": "2026-12-14T04:09:14+00:00"
         },
         {
             "name": "kermage/external-update-manager",
@@ -183,12 +183,12 @@
     "prefer-stable": true,
     "prefer-lowest": false,
     "platform": {
-        "php": "^7.4|^8.2",
+        "php": "^8.2",
         "ext-json": "*"
     },
     "platform-dev": {},
     "platform-overrides": {
-        "php": "7.4.33"
+        "php": "8.2"
     },
     "plugin-api-version": "2.9.0"
 }
