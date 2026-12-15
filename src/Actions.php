@@ -134,7 +134,8 @@ class Actions implements HookInterface
         $attributePolicies = array_column($this->tokenAttributeConditions(), 'id');
 
         foreach ($response as $asset) {
-            $this->checkTokenQuantityAccess($userProfile, $asset['unit'], $asset['quantity']);
+            // Quantities arrive as strings and can exceed PHP_INT_MAX; the cast caps them there.
+            $this->checkTokenQuantityAccess($userProfile, $asset['unit'], (int) $asset['quantity']);
 
             if (! in_array(substr($asset['unit'], 0, 56), $attributePolicies, true)) {
                 continue;

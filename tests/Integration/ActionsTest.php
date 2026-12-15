@@ -169,4 +169,20 @@ class ActionsTest extends WP_UnitTestCase
             get_userdata($checkedId)->roles
         );
     }
+
+    public function test_a_quantity_above_the_php_integer_range_counts_as_held(): void
+    {
+        $checkedId = self::factory()->user->create(['role' => 'subscriber']);
+        update_user_meta($checkedId, 'cardanopress_connected_stake', self::STAKE);
+
+        (new Actions())->setupHooks();
+        do_action('cardanopress_wallet_status_checks', new WP_User($checkedId));
+        do_action('cardanopress_associated_assets', self::STAKE, [
+            ['unit' => self::UNIT, 'quantity' => '18446744073709551615'],
+        ], 1);
+
+        clean_user_cache($checkedId);
+
+        $this->assertContains('quantity_holder', get_userdata($checkedId)->roles);
+    }
 }
