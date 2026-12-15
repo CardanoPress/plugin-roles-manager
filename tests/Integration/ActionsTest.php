@@ -23,6 +23,12 @@ class ActionsTest extends WP_UnitTestCase
     /** @var string[] the chain endpoints the stub answered */
     public static array $requested = [];
 
+    /** @var array<string, int> the status the stub answers, by the endpoint's first segment */
+    public static array $statuses = [];
+
+    /** @var array<int, array<int, array{unit: string, quantity: string}>> the asset pages the stub answers */
+    public static array $pages = [];
+
     public static function set_up_before_class(): void
     {
         parent::set_up_before_class();
@@ -31,8 +37,12 @@ class ActionsTest extends WP_UnitTestCase
 
         require_once $root . '/dependencies/vendor/autoload_packages.php';
         require_once $root . '/.cache/cardanopress/dependencies/vendor/autoload_packages.php';
+    }
 
-        new Application($root . '/cardanopress-roles-manager.php');
+    /** The settings are read once per request, so a test that changes them starts a new one. */
+    private function newRequest(): void
+    {
+        new Application(dirname(__DIR__, 2) . '/cardanopress-roles-manager.php');
     }
 
     public function set_up(): void
@@ -57,7 +67,11 @@ class ActionsTest extends WP_UnitTestCase
             'stake_address_access' => [['role' => 'stake_holder', 'id' => self::STAKE]],
         ]);
 
+        $this->newRequest();
+
         self::$requested = [];
+        self::$statuses = [];
+        self::$pages = [];
         Blockfrost::useProjectIds('mainnetstub', '');
         add_action('cardanopress_blockfrost_init', [$this, 'stubChain']);
     }
@@ -80,6 +94,17 @@ class ActionsTest extends WP_UnitTestCase
             public function request(string $method, string $endpoint, array $options = []): array
             {
                 ActionsTest::$requested[] = $endpoint;
+                $status = ActionsTest::$statuses[strtok($endpoint, '/')] ?? 200;
+
+                if (200 !== $status) {
+                    return ['status_code' => $status, 'data' => ['error' => 'stubbed failure']];
+                }
+
+                if (0 === strpos($endpoint, 'accounts/')) {
+                    $page = $options['query']['page'] ?? 1;
+
+                    return ['status_code' => 200, 'data' => ActionsTest::$pages[$page - 1] ?? []];
+                }
 
                 $data = [
                     'policy_id' => substr(rawurldecode(substr($endpoint, strlen('assets/'))), 0, 56),
@@ -184,5 +209,193 @@ class ActionsTest extends WP_UnitTestCase
         clean_user_cache($checkedId);
 
         $this->assertContains('quantity_holder', get_userdata($checkedId)->roles);
+    }
+
+    /** @param string[] $roles */
+    private function walletUser(array $roles = ['subscriber']): int
+    {
+        $userId = self::factory()->user->create(['role' => array_shift($roles)]);
+        $user = new WP_User($userId);
+
+        foreach ($roles as $role) {
+            $user->add_role($role);
+        }
+
+        update_user_meta($userId, 'cardanopress_connected_stake', self::STAKE);
+
+        return $userId;
+    }
+
+    /** @return array<int, array{unit: string, quantity: string}> */
+    private function fullPage(): array
+    {
+        return array_map(function (int $index): array {
+            return ['unit' => str_repeat('d', 56) . sprintf('%04x', $index), 'quantity' => '1'];
+        }, range(1, 100));
+    }
+
+    /**
+     * Checks the wallet as core does: the wallet hook with core's chain client, then each asset page as
+     * that client read it.
+     *
+     * @param array<int, array<int, array{unit: string, quantity: string}>> $pages
+     */
+    private function checkWallet(int $userId, array $pages): void
+    {
+        self::$pages = $pages;
+        $chain = new Blockfrost('mainnet');
+
+        do_action('cardanopress_wallet_status_checks', new WP_User($userId), $chain);
+
+        foreach (array_keys($pages) as $index) {
+            $page = $index + 1;
+            $response = $chain->associatedAssets(self::STAKE, $page);
+
+            do_action('cardanopress_associated_assets', self::STAKE, $response, $page);
+        }
+
+        clean_user_cache($userId);
+    }
+
+    /** @return string[] */
+    private function rolesOf(int $userId): array
+    {
+        return get_userdata($userId)->roles;
+    }
+
+    /** @return string[] */
+    private function recordedFor(int $userId): array
+    {
+        $recorded = get_user_option(Actions::GIVEN_ROLES, $userId);
+
+        return is_array($recorded) ? $recorded : [];
+    }
+
+    /** @return array<string, array{bool}> */
+    public function for_role_still_held(): array
+    {
+        return [
+            'the user still holds the role' => [true],
+            "core's Managed Roles took the role first, as at sign-in" => [false],
+        ];
+    }
+
+    /** @dataProvider for_role_still_held */
+    public function test_a_role_it_gave_is_taken_back_once_no_rule_grants_it(bool $stillHeld): void
+    {
+        $userId = $this->walletUser();
+
+        (new Actions())->setupHooks();
+        $this->checkWallet($userId, [[['unit' => self::UNIT, 'quantity' => '10']]]);
+
+        $given = ['stake_holder', 'quantity_holder', 'attribute_holder'];
+        $this->assertEqualsCanonicalizing(array_merge(['subscriber'], $given), $this->rolesOf($userId));
+        $this->assertEqualsCanonicalizing($given, $this->recordedFor($userId));
+
+        if (! $stillHeld) {
+            (new WP_User($userId))->remove_role('quantity_holder');
+        }
+
+        $this->checkWallet($userId, [[]]);
+
+        $this->assertEqualsCanonicalizing(['subscriber', 'stake_holder'], $this->rolesOf($userId));
+        $this->assertSame(['stake_holder'], $this->recordedFor($userId));
+    }
+
+    public function test_a_role_it_did_not_give_is_kept(): void
+    {
+        // Held before the rules matched: given by an admin, another plugin, or a release that recorded nothing.
+        $userId = $this->walletUser(['subscriber', 'quantity_holder', 'attribute_holder']);
+
+        (new Actions())->setupHooks();
+        $this->checkWallet($userId, [[['unit' => self::UNIT, 'quantity' => '10']]]);
+
+        $this->assertSame(['stake_holder'], $this->recordedFor($userId));
+
+        $this->checkWallet($userId, [[]]);
+
+        $this->assertEqualsCanonicalizing(
+            ['subscriber', 'stake_holder', 'quantity_holder', 'attribute_holder'],
+            $this->rolesOf($userId)
+        );
+    }
+
+    public function test_a_deleted_rule_takes_back_the_role_it_gave(): void
+    {
+        $userId = $this->walletUser();
+
+        (new Actions())->setupHooks();
+        $this->checkWallet($userId, [[['unit' => self::UNIT, 'quantity' => '10']]]);
+
+        $options = get_option('cp-roles-manager');
+        $options['token_quantity_access'] = [['role' => 'quantity_holder', 'id' => str_repeat('e', 56), 'count' => 1]];
+        update_option('cp-roles-manager', $options);
+        remove_all_actions('cardanopress_wallet_status_checks');
+        remove_all_actions('cardanopress_associated_assets');
+        $this->newRequest();
+        (new Actions())->setupHooks();
+
+        $this->checkWallet($userId, [[['unit' => self::UNIT, 'quantity' => '10']]]);
+
+        $this->assertEqualsCanonicalizing(['subscriber', 'stake_holder', 'attribute_holder'], $this->rolesOf($userId));
+        $this->assertEqualsCanonicalizing(['stake_holder', 'attribute_holder'], $this->recordedFor($userId));
+    }
+
+    public function test_a_role_from_a_later_asset_page_is_kept_and_taken_back_after_the_last_page(): void
+    {
+        $userId = $this->walletUser();
+
+        (new Actions())->setupHooks();
+        $this->checkWallet($userId, [[['unit' => self::UNIT, 'quantity' => '10']]]);
+        $this->checkWallet($userId, [$this->fullPage(), [['unit' => self::UNIT, 'quantity' => '10']]]);
+
+        $this->assertContains('quantity_holder', $this->rolesOf($userId));
+
+        $this->checkWallet($userId, [$this->fullPage(), []]);
+
+        $this->assertNotContains('quantity_holder', $this->rolesOf($userId));
+    }
+
+    /** @return array<string, array{string}> */
+    public function for_incomplete_check(): array
+    {
+        return [
+            'an asset page request failed' => ['page'],
+            'an asset details request failed' => ['details'],
+            'core stopped at its page cap' => ['cap'],
+            "core's chain client is unknown" => ['client'],
+        ];
+    }
+
+    /** @dataProvider for_incomplete_check */
+    public function test_nothing_is_taken_back_after_an_incomplete_check(string $failure): void
+    {
+        $userId = $this->walletUser();
+
+        (new Actions())->setupHooks();
+        $this->checkWallet($userId, [[['unit' => self::UNIT, 'quantity' => '10']]]);
+
+        if ('page' === $failure) {
+            self::$statuses['accounts'] = 500;
+            $this->checkWallet($userId, [[]]);
+        } elseif ('details' === $failure) {
+            self::$statuses['assets'] = 500;
+            $this->checkWallet($userId, [[['unit' => self::UNIT, 'quantity' => '1']]]);
+        } elseif ('cap' === $failure) {
+            $this->checkWallet($userId, [$this->fullPage()]);
+        } else {
+            do_action('cardanopress_wallet_status_checks', new WP_User($userId));
+            do_action('cardanopress_associated_assets', self::STAKE, [], 1);
+            clean_user_cache($userId);
+        }
+
+        $this->assertEqualsCanonicalizing(
+            ['subscriber', 'stake_holder', 'quantity_holder', 'attribute_holder'],
+            $this->rolesOf($userId)
+        );
+        $this->assertEqualsCanonicalizing(
+            ['stake_holder', 'quantity_holder', 'attribute_holder'],
+            $this->recordedFor($userId)
+        );
     }
 }
