@@ -55,6 +55,16 @@ class Actions implements HookInterface
         $this->complete = true;
 
         $userProfile = new Profile($user);
+
+        // Nothing is granted, so the recorded roles go too, or a holder could keep them through a test wallet.
+        if (! $this->canHandleRoles($userProfile->connectedNetwork())) {
+            $this->checkedUser = null;
+
+            $this->takeBackUngrantedRoles($userProfile);
+
+            return;
+        }
+
         $conditions = array_filter($this->application->option('stake_address_access'), function ($access) {
             return (
                 ! empty($access['role']) &&
@@ -66,6 +76,12 @@ class Actions implements HookInterface
         foreach (array_keys($accessIds, $userProfile->connectedStake(), true) as $index) {
             $this->grantRole($userProfile, $conditions[$index]['role']);
         }
+    }
+
+    /** Roles go to mainnet wallets only, unless the site allows test networks, as with core's own role rules. */
+    protected function canHandleRoles(string $network): bool
+    {
+        return 'mainnet' === $network || (bool) apply_filters('cardanopress_allow_testnet_roles', false);
     }
 
     protected function grantRole(Profile $userProfile, string $role): void

@@ -133,9 +133,8 @@ class ActionsTest extends WP_UnitTestCase
      */
     public function test_token_roles_go_to_the_checked_user_only(string $current): void
     {
-        $checkedId = self::factory()->user->create(['role' => 'subscriber']);
+        $checkedId = $this->walletUser();
         $otherId = self::factory()->user->create(['role' => 'subscriber']);
-        update_user_meta($checkedId, 'cardanopress_connected_stake', self::STAKE);
 
         $currentIds = ['none' => 0, 'other' => $otherId, 'checked' => $checkedId];
         wp_set_current_user($currentIds[$current]);
@@ -156,9 +155,8 @@ class ActionsTest extends WP_UnitTestCase
 
     public function test_assets_of_another_wallet_change_no_roles(): void
     {
-        $checkedId = self::factory()->user->create(['role' => 'subscriber']);
+        $checkedId = $this->walletUser();
         $otherId = self::factory()->user->create(['role' => 'subscriber']);
-        update_user_meta($checkedId, 'cardanopress_connected_stake', self::STAKE);
         wp_set_current_user($otherId);
 
         (new Actions())->setupHooks();
@@ -174,8 +172,7 @@ class ActionsTest extends WP_UnitTestCase
 
     public function test_asset_details_are_read_only_for_policies_an_attribute_rule_names(): void
     {
-        $checkedId = self::factory()->user->create(['role' => 'subscriber']);
-        update_user_meta($checkedId, 'cardanopress_connected_stake', self::STAKE);
+        $checkedId = $this->walletUser();
         $others = [str_repeat('b', 56) . '4f74686572', str_repeat('c', 56) . '5174'];
 
         (new Actions())->setupHooks();
@@ -197,8 +194,7 @@ class ActionsTest extends WP_UnitTestCase
 
     public function test_a_quantity_above_the_php_integer_range_counts_as_held(): void
     {
-        $checkedId = self::factory()->user->create(['role' => 'subscriber']);
-        update_user_meta($checkedId, 'cardanopress_connected_stake', self::STAKE);
+        $checkedId = $this->walletUser();
 
         (new Actions())->setupHooks();
         do_action('cardanopress_wallet_status_checks', new WP_User($checkedId));
@@ -222,6 +218,7 @@ class ActionsTest extends WP_UnitTestCase
         }
 
         update_user_meta($userId, 'cardanopress_connected_stake', self::STAKE);
+        update_user_meta($userId, 'cardanopress_connected_network', 'mainnet');
 
         return $userId;
     }
@@ -354,6 +351,54 @@ class ActionsTest extends WP_UnitTestCase
         $this->checkWallet($userId, [$this->fullPage(), []]);
 
         $this->assertNotContains('quantity_holder', $this->rolesOf($userId));
+    }
+
+    /** @return array<string, array{bool}> */
+    public function for_testnet_roles_allowed(): array
+    {
+        return [
+            'the site allows testnet roles' => [true],
+            'the site does not allow testnet roles' => [false],
+        ];
+    }
+
+    /** @dataProvider for_testnet_roles_allowed */
+    public function test_a_testnet_wallet_gets_roles_only_where_the_site_allows_them(bool $allowed): void
+    {
+        $userId = $this->walletUser();
+        update_user_meta($userId, 'cardanopress_connected_network', 'testnet');
+        add_filter('cardanopress_allow_testnet_roles', $allowed ? '__return_true' : '__return_false');
+
+        (new Actions())->setupHooks();
+        $this->checkWallet($userId, [[['unit' => self::UNIT, 'quantity' => '10']]]);
+
+        $given = $allowed ? ['stake_holder', 'quantity_holder', 'attribute_holder'] : [];
+        $this->assertEqualsCanonicalizing(array_merge(['subscriber'], $given), $this->rolesOf($userId));
+        $this->assertEqualsCanonicalizing($given, $this->recordedFor($userId));
+        $this->assertSame($allowed, in_array('assets/' . self::UNIT, self::$requested, true));
+    }
+
+    /** @dataProvider for_testnet_roles_allowed */
+    public function test_a_testnet_wallet_loses_the_roles_it_was_given_unless_the_site_allows_them(bool $allowed): void
+    {
+        // An earlier release gave this one, unrecorded.
+        $userId = $this->walletUser(['subscriber', 'attribute_holder']);
+
+        (new Actions())->setupHooks();
+        $this->checkWallet($userId, [[['unit' => self::UNIT, 'quantity' => '10']]]);
+
+        $this->assertEqualsCanonicalizing(['stake_holder', 'quantity_holder'], $this->recordedFor($userId));
+
+        update_user_meta($userId, 'cardanopress_connected_network', 'testnet');
+        add_filter('cardanopress_allow_testnet_roles', $allowed ? '__return_true' : '__return_false');
+        $this->checkWallet($userId, [[['unit' => self::UNIT, 'quantity' => '10']]]);
+
+        $recorded = $allowed ? ['stake_holder', 'quantity_holder'] : [];
+        $this->assertEqualsCanonicalizing(
+            array_merge(['subscriber', 'attribute_holder'], $recorded),
+            $this->rolesOf($userId)
+        );
+        $this->assertEqualsCanonicalizing($recorded, $this->recordedFor($userId));
     }
 
     /** @return array<string, array{string}> */
