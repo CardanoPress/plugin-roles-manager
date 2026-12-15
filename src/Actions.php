@@ -75,9 +75,9 @@ class Actions implements HookInterface
         }
     }
 
-    protected function checkTokenAttributeAccess(Profile $userProfile, array $data): void
+    protected function tokenAttributeConditions(): array
     {
-        $conditions = array_filter($this->application->option('token_attribute_access'), function ($access) {
+        return array_filter($this->application->option('token_attribute_access'), function ($access) {
             return (
                 ! empty($access['role']) &&
                 ! empty($access['id']) &&
@@ -86,8 +86,11 @@ class Actions implements HookInterface
                 ! empty($access['value'])
             );
         });
+    }
 
-        foreach ($conditions as $condition) {
+    protected function checkTokenAttributeAccess(Profile $userProfile, array $data): void
+    {
+        foreach ($this->tokenAttributeConditions() as $condition) {
             if ($userProfile->hasRole($condition['role']) || ! $this->tokenConditionMet($data, $condition)) {
                 continue;
             }
@@ -127,9 +130,15 @@ class Actions implements HookInterface
 
         $queryNetwork = WalletHelper::getNetworkFromStake($stakeAddress);
         $blockfrost = new Blockfrost($queryNetwork);
+        // An asset's details matter only to an attribute rule, and a unit starts with its 56-character policy ID.
+        $attributePolicies = array_column($this->tokenAttributeConditions(), 'id');
 
         foreach ($response as $asset) {
             $this->checkTokenQuantityAccess($userProfile, $asset['unit'], $asset['quantity']);
+
+            if (! in_array(substr($asset['unit'], 0, 56), $attributePolicies, true)) {
+                continue;
+            }
 
             $data = $blockfrost->specificAsset($asset['unit']);
 

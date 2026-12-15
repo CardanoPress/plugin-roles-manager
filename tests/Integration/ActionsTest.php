@@ -20,6 +20,9 @@ class ActionsTest extends WP_UnitTestCase
     private const POLICY = 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa';
     private const UNIT = self::POLICY . '546f6b656e';
 
+    /** @var string[] the chain endpoints the stub answered */
+    public static array $requested = [];
+
     public static function set_up_before_class(): void
     {
         parent::set_up_before_class();
@@ -54,6 +57,7 @@ class ActionsTest extends WP_UnitTestCase
             'stake_address_access' => [['role' => 'stake_holder', 'id' => self::STAKE]],
         ]);
 
+        self::$requested = [];
         Blockfrost::useProjectIds('mainnetstub', '');
         add_action('cardanopress_blockfrost_init', [$this, 'stubChain']);
     }
@@ -75,6 +79,8 @@ class ActionsTest extends WP_UnitTestCase
         $blockfrost->setClient(new class ('mainnetstub') extends BlockfrostClient {
             public function request(string $method, string $endpoint, array $options = []): array
             {
+                ActionsTest::$requested[] = $endpoint;
+
                 $data = [
                     'policy_id' => substr(rawurldecode(substr($endpoint, strlen('assets/'))), 0, 56),
                     'onchain_metadata' => ['tier' => 'gold'],
@@ -139,5 +145,28 @@ class ActionsTest extends WP_UnitTestCase
 
         $this->assertEqualsCanonicalizing(['subscriber', 'stake_holder'], get_userdata($checkedId)->roles);
         $this->assertSame(['subscriber'], get_userdata($otherId)->roles);
+    }
+
+    public function test_asset_details_are_read_only_for_policies_an_attribute_rule_names(): void
+    {
+        $checkedId = self::factory()->user->create(['role' => 'subscriber']);
+        update_user_meta($checkedId, 'cardanopress_connected_stake', self::STAKE);
+        $others = [str_repeat('b', 56) . '4f74686572', str_repeat('c', 56) . '5174'];
+
+        (new Actions())->setupHooks();
+        do_action('cardanopress_wallet_status_checks', new WP_User($checkedId));
+        do_action('cardanopress_associated_assets', self::STAKE, [
+            ['unit' => $others[0], 'quantity' => '1'],
+            ['unit' => self::UNIT, 'quantity' => '10'],
+            ['unit' => $others[1], 'quantity' => '1'],
+        ], 1);
+
+        clean_user_cache($checkedId);
+
+        $this->assertSame(['assets/' . self::UNIT], self::$requested);
+        $this->assertEqualsCanonicalizing(
+            ['subscriber', 'stake_holder', 'quantity_holder', 'attribute_holder'],
+            get_userdata($checkedId)->roles
+        );
     }
 }
