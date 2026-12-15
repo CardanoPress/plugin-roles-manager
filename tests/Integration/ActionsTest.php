@@ -353,6 +353,24 @@ class ActionsTest extends WP_UnitTestCase
         $this->assertNotContains('quantity_holder', $this->rolesOf($userId));
     }
 
+    public function test_an_incomplete_check_leaves_the_next_user_of_the_hourly_batch_complete(): void
+    {
+        $firstId = $this->walletUser();
+        $secondId = $this->walletUser();
+
+        (new Actions())->setupHooks();
+        $this->checkWallet($firstId, [[['unit' => self::UNIT, 'quantity' => '10']]]);
+        $this->checkWallet($secondId, [[['unit' => self::UNIT, 'quantity' => '10']]]);
+
+        self::$statuses['accounts'] = 500;
+        $this->checkWallet($firstId, [[]]);
+        self::$statuses = [];
+        $this->checkWallet($secondId, [[]]);
+
+        $this->assertContains('quantity_holder', $this->rolesOf($firstId));
+        $this->assertNotContains('quantity_holder', $this->rolesOf($secondId));
+    }
+
     /** @return array<string, array{bool}> */
     public function for_testnet_roles_allowed(): array
     {
