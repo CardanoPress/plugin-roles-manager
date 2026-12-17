@@ -1,13 +1,13 @@
 {
-  "new_version"    : "0.3.4",
+  "new_version"    : "1.0.0",
   "homepage"       : "https://github.com/CardanoPress/plugin-roles-manager",
-  "download_link"  : "https://github.com/CardanoPress/plugin-roles-manager/archive/refs/tags/v0.3.4.zip",
-  "last_updated"   : "2026-12-11",
+  "download_link"  : "https://github.com/CardanoPress/plugin-roles-manager/archive/refs/tags/v1.0.0.zip",
+  "last_updated"   : "2026-12-17",
   "author"         : "Gene Alyson Fortunado Torcende",
   "author_profile" : "https://cardanopress.io",
   "requires"       : "5.9.0",
   "tested"         : "7.2.99",
-  "requires_php"   : "7.4",
+  "requires_php"   : "8.2",
   "sections"       : {
     "description"  : "<p>A CardanoPress extension for managing roles and capabilities.</p>"
   }
