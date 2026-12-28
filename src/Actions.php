@@ -71,10 +71,14 @@ class Actions implements HookInterface
                 ! empty($access['id'])
             );
         });
-        $accessIds = array_column($conditions, 'id');
+        $connectedStake = $userProfile->connectedStake();
 
-        foreach (array_keys($accessIds, $userProfile->connectedStake(), true) as $index) {
-            $this->grantRole($userProfile, $conditions[$index]['role']);
+        foreach ($conditions as $condition) {
+            if ($condition['id'] !== $connectedStake) {
+                continue;
+            }
+
+            $this->grantRole($userProfile, $condition['role']);
         }
     }
 
@@ -153,14 +157,13 @@ class Actions implements HookInterface
                 ! empty($access['count'])
             );
         });
-        $accessIds = array_column($conditions, 'id');
 
-        foreach (array_keys($accessIds, $id, true) as $index) {
-            if ($quantity < $conditions[$index]['count']) {
+        foreach ($conditions as $condition) {
+            if ($condition['id'] !== $id || $quantity < $condition['count']) {
                 continue;
             }
 
-            $this->grantRole($userProfile, $conditions[$index]['role']);
+            $this->grantRole($userProfile, $condition['role']);
         }
     }
 
