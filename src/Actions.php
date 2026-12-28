@@ -129,7 +129,8 @@ class Actions implements HookInterface
         $blockfrost = new Blockfrost($queryNetwork);
 
         foreach ($response as $asset) {
-            $this->checkTokenQuantityAccess($userProfile, $asset['unit'], $asset['quantity']);
+            // Quantities arrive as strings and can exceed PHP_INT_MAX; the cast caps them there.
+            $this->checkTokenQuantityAccess($userProfile, $asset['unit'], (int) $asset['quantity']);
 
             $data = $blockfrost->specificAsset($asset['unit']);
 

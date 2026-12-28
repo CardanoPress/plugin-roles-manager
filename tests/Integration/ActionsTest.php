@@ -148,6 +148,16 @@ class ActionsTest extends WP_UnitTestCase
         $this->assertSame(['subscriber'], get_userdata($otherId)->roles);
     }
 
+    public function test_a_quantity_above_the_php_integer_range_counts_as_held(): void
+    {
+        $userId = $this->walletUser();
+
+        (new Actions())->setupHooks();
+        $this->checkWallet($userId, [['unit' => self::UNIT, 'quantity' => '18446744073709551615']]);
+
+        $this->assertContains('quantity_holder', $this->rolesOf($userId));
+    }
+
     /** @param string[] $roles */
     private function walletUser(array $roles = ['subscriber']): int
     {
