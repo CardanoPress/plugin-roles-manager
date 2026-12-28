@@ -35,6 +35,9 @@ class Actions implements HookInterface
     /** Whether every chain request of the check so far succeeded. */
     protected bool $complete = true;
 
+    /** Whether the check has read everything the token rules need, so that a role not granted is not earned. */
+    protected bool $judged = false;
+
     public function __construct()
     {
         $this->application = Application::getInstance();
@@ -44,6 +47,7 @@ class Actions implements HookInterface
     {
         add_action('cardanopress_wallet_status_checks', [$this, 'checkWallet'], 10, 2);
         add_action('cardanopress_associated_assets', [$this, 'checkAssets'], 10, 2);
+        add_filter('cardanopress_kept_roles', [$this, 'keepRoles'], 10, 2);
     }
 
     public function checkWallet(WP_User $user, ?Blockfrost $chain = null): void
@@ -53,6 +57,7 @@ class Actions implements HookInterface
         $this->chain = $chain;
         $this->granted = [];
         $this->complete = true;
+        $this->judged = false;
 
         $userProfile = new Profile($user);
 
@@ -109,6 +114,31 @@ class Actions implements HookInterface
         }
     }
 
+    /**
+     * Name the roles core must leave with the user it is checking: those a rule grants, and those the token
+     * rules may grant when not everything they need was read.
+     *
+     * @param mixed $roles An earlier callback can return anything.
+     * @return mixed The list, or whatever came in when the user is not the one being checked.
+     */
+    public function keepRoles($roles, WP_User $user)
+    {
+        if (null === $this->checkedUser || $this->checkedUser->ID !== $user->ID) {
+            return $roles;
+        }
+
+        $unjudged = $this->judged ? [] : array_column(
+            array_merge($this->tokenQuantityConditions(), $this->tokenAttributeConditions()),
+            'role'
+        );
+
+        $listed = array_filter(is_array($roles) ? $roles : [], function ($role) {
+            return is_string($role) && '' !== $role;
+        });
+
+        return array_merge(array_values($listed), $this->granted, $unjudged);
+    }
+
     /** @return string[] */
     protected function givenRoles(int $userId): array
     {
@@ -148,17 +178,20 @@ class Actions implements HookInterface
             200 === $chain->lastStatus();
     }
 
-    protected function checkTokenQuantityAccess(Profile $userProfile, string $id, int $quantity): void
+    protected function tokenQuantityConditions(): array
     {
-        $conditions = array_filter($this->application->option('token_quantity_access'), function ($access) {
+        return array_filter($this->application->option('token_quantity_access'), function ($access) {
             return (
                 ! empty($access['role']) &&
                 ! empty($access['id']) &&
                 ! empty($access['count'])
             );
         });
+    }
 
-        foreach ($conditions as $condition) {
+    protected function checkTokenQuantityAccess(Profile $userProfile, string $id, int $quantity): void
+    {
+        foreach ($this->tokenQuantityConditions() as $condition) {
             if ($condition['id'] !== $id || $quantity < $condition['count']) {
                 continue;
             }
@@ -245,6 +278,8 @@ class Actions implements HookInterface
         // Only the last page knows every grant. A full page is not the last, or core stopped at its page cap
         // with assets left unread, so nothing is taken back then.
         if (count($response) < self::ASSETS_PAGE_SIZE && $this->complete) {
+            $this->judged = true;
+
             $this->takeBackUngrantedRoles($userProfile);
         }
     }
