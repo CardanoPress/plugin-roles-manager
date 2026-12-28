@@ -11,6 +11,7 @@ use CardanoPress\Dependencies\Psr\Log\NullLogger;
 use CardanoPress\RolesManager\Actions;
 use CardanoPress\RolesManager\Application;
 use PBWebDev\CardanoPress\Blockfrost;
+use stdClass;
 use WP_UnitTestCase;
 use WP_User;
 
@@ -650,5 +651,260 @@ class ActionsTest extends WP_UnitTestCase
             $this->rolesOf($userId)
         );
         $this->assertEqualsCanonicalizing(['stake_holder', 'quantity_holder'], $this->recordedFor($userId));
+    }
+
+    /**
+     * Core asks which roles to leave with a user it is about to take one from.
+     *
+     * @param mixed $roles
+     * @return mixed
+     */
+    private function keptRoles(int $userId, $roles = [])
+    {
+        return apply_filters('cardanopress_kept_roles', $roles, new WP_User($userId));
+    }
+
+    /** @return array<string, array{string, array<string, string>, bool, bool}> */
+    public function for_judged_rule(): array
+    {
+        $attribute = [
+            'role' => 'attribute_holder',
+            'id' => self::POLICY,
+            'location' => 'onchain_metadata',
+            'key' => 'tier',
+            'value' => 'gold',
+        ];
+        $rules = [
+            'stake address, met' => ['stake_address_access', ['role' => 'stake_holder', 'id' => self::STAKE], true],
+            'stake address, not met' => [
+                'stake_address_access',
+                ['role' => 'stake_holder', 'id' => 'stake1uother'],
+                false,
+            ],
+            'token quantity, met' => [
+                'token_quantity_access',
+                ['role' => 'quantity_holder', 'id' => self::UNIT, 'count' => '10'],
+                true,
+            ],
+            'token quantity, not met' => [
+                'token_quantity_access',
+                ['role' => 'quantity_holder', 'id' => self::UNIT, 'count' => '11'],
+                false,
+            ],
+            'token attribute, met' => ['token_attribute_access', $attribute, true],
+            'token attribute, not met' => [
+                'token_attribute_access',
+                array_merge($attribute, ['value' => 'silver']),
+                false,
+            ],
+        ];
+        $cases = [];
+
+        foreach ($rules as $name => $rule) {
+            $cases[$name . ', role not held'] = array_merge($rule, [false]);
+            $cases[$name . ', role held'] = array_merge($rule, [true]);
+        }
+
+        return $cases;
+    }
+
+    /**
+     * @dataProvider for_judged_rule
+     * @param array<string, string> $rule
+     */
+    public function test_after_a_complete_check_only_the_role_of_a_met_rule_is_kept(
+        string $list,
+        array $rule,
+        bool $met,
+        bool $held
+    ): void {
+        $userId = $this->walletUser($held ? ['subscriber', $rule['role']] : ['subscriber']);
+        $this->saveRules([$list => [$rule]]);
+
+        (new Actions())->setupHooks();
+        $this->checkWallet($userId, [[['unit' => self::UNIT, 'quantity' => '10']]]);
+
+        $this->assertSame($met ? [$rule['role']] : [], $this->keptRoles($userId));
+    }
+
+    /** @return array<string, array{array<string, int>, array<int, array<int, array<string, string>>>}> */
+    public function for_unread_check(): array
+    {
+        $named = ['unit' => self::UNIT, 'quantity' => '1'];
+
+        return [
+            'an asset page request failed' => [['accounts' => 500], [[]]],
+            'an asset details request failed' => [['assets' => 500], [[$named]]],
+            'an asset details request failed before the last page' => [
+                ['assets' => 500],
+                [array_merge([$named], array_slice($this->fullPage(), 1)), []],
+            ],
+            'core stopped at its page cap' => [[], [$this->fullPage()]],
+        ];
+    }
+
+    /**
+     * @dataProvider for_unread_check
+     * @param array<string, int> $statuses
+     * @param array<int, array<int, array{unit: string, quantity: string}>> $pages
+     */
+    public function test_after_an_incomplete_check_the_roles_of_finished_token_rules_are_kept_too(
+        array $statuses,
+        array $pages
+    ): void {
+        $userId = $this->walletUser();
+        $attribute = ['id' => str_repeat('c', 56), 'location' => 'metadata', 'key' => 'tier', 'value' => 'gold'];
+        $this->saveRules([
+            'stake_address_access' => [
+                ['role' => 'stake_holder', 'id' => 'stake1uother'],
+                ['role' => 'contributor', 'id' => self::STAKE],
+                ['role' => 'author'],
+            ],
+            'token_quantity_access' => [
+                ['count' => '1'],
+                ['role' => 'quantity_holder', 'id' => self::OTHER_UNIT, 'count' => '5'],
+                ['role' => 'author', 'id' => self::OTHER_UNIT],
+            ],
+            'token_attribute_access' => [
+                array_merge($attribute, ['role' => 'attribute_holder']),
+                array_merge($attribute, ['role' => 'author', 'value' => '']),
+                array_merge($attribute, ['role' => 'editor', 'id' => self::POLICY]),
+            ],
+        ]);
+
+        (new Actions())->setupHooks();
+        self::$statuses = $statuses;
+        $this->checkWallet($userId, $pages);
+
+        $this->assertEqualsCanonicalizing(
+            ['contributor', 'quantity_holder', 'attribute_holder', 'editor'],
+            $this->keptRoles($userId)
+        );
+    }
+
+    /** @return array<string, array{mixed}> */
+    public function for_earlier_answer(): array
+    {
+        return [
+            'an empty list' => [[]],
+            "another callback's role" => [['author']],
+            'null' => [null],
+            'a string' => ['author'],
+            'a list with gaps and entries that are no role names' => [[3 => 'author', 7 => '', 9 => null]],
+        ];
+    }
+
+    /**
+     * @dataProvider for_earlier_answer
+     * @param mixed $answer
+     */
+    public function test_the_answer_for_a_user_not_being_checked_is_left_as_it_is($answer): void
+    {
+        $checkedId = $this->walletUser();
+        $otherId = $this->walletUser();
+
+        (new Actions())->setupHooks();
+
+        $this->assertSame($answer, $this->keptRoles($checkedId, $answer), 'before any check');
+
+        $this->checkWallet($checkedId, [[['unit' => self::UNIT, 'quantity' => '10']]]);
+
+        $this->assertSame($answer, $this->keptRoles($otherId, $answer), 'after a complete check');
+
+        self::$statuses['accounts'] = 500;
+        $this->checkWallet($checkedId, [[]]);
+
+        $this->assertSame($answer, $this->keptRoles($otherId, $answer), 'after an incomplete check');
+    }
+
+    public function test_each_user_of_the_hourly_batch_keeps_only_their_own_roles(): void
+    {
+        $firstId = $this->walletUser();
+        $secondId = $this->walletUser();
+
+        (new Actions())->setupHooks();
+        self::$statuses['assets'] = 500;
+        $this->checkWallet($firstId, [[['unit' => self::UNIT, 'quantity' => '10']]]);
+
+        $this->assertEqualsCanonicalizing(
+            ['stake_holder', 'quantity_holder', 'attribute_holder'],
+            array_unique($this->keptRoles($firstId))
+        );
+
+        self::$statuses = [];
+        $this->checkWallet($secondId, [[]]);
+
+        $this->assertSame(['stake_holder'], $this->keptRoles($secondId));
+        $this->assertSame([], $this->keptRoles($firstId));
+
+        self::$statuses['accounts'] = 500;
+        $this->checkWallet($firstId, [[]]);
+
+        $this->assertEqualsCanonicalizing(
+            ['stake_holder', 'quantity_holder', 'attribute_holder'],
+            $this->keptRoles($firstId)
+        );
+    }
+
+    /** @dataProvider for_testnet_roles_allowed */
+    public function test_roles_are_kept_on_a_test_network_only_where_the_site_allows_them(bool $allowed): void
+    {
+        $userId = $this->walletUser();
+
+        (new Actions())->setupHooks();
+        $this->checkWallet($userId, [[['unit' => self::UNIT, 'quantity' => '10']]]);
+
+        update_user_meta($userId, 'cardanopress_connected_network', 'testnet');
+        add_filter('cardanopress_allow_testnet_roles', $allowed ? '__return_true' : '__return_false');
+        $this->checkWallet($userId, [[['unit' => self::UNIT, 'quantity' => '10']]]);
+
+        $this->assertEqualsCanonicalizing(
+            $allowed ? ['author', 'stake_holder', 'quantity_holder', 'attribute_holder'] : ['author'],
+            $this->keptRoles($userId, ['author'])
+        );
+
+        if (! $allowed) {
+            $this->assertNull($this->keptRoles($userId, null));
+        }
+    }
+
+    /** @return array<string, array{mixed, string[]}> */
+    public function for_answer_of_an_earlier_callback(): array
+    {
+        $mixed = [
+            3 => 'author',
+            7 => '',
+            'other' => 'editor',
+            9 => null,
+            10 => 5,
+            11 => true,
+            12 => ['contributor'],
+            13 => new stdClass(),
+        ];
+
+        return [
+            'a role' => [['author'], ['author', 'stake_holder']],
+            'null' => [null, ['stake_holder']],
+            'a string' => ['author', ['stake_holder']],
+            'an array with gaps and entries that are no role names' => [$mixed, ['author', 'editor', 'stake_holder']],
+        ];
+    }
+
+    /**
+     * @dataProvider for_answer_of_an_earlier_callback
+     * @param mixed $answer
+     * @param string[] $expected
+     */
+    public function test_the_role_names_an_earlier_callback_lists_stay_in_the_answer($answer, array $expected): void
+    {
+        $userId = $this->walletUser();
+        add_filter('cardanopress_kept_roles', static function () use ($answer) {
+            return $answer;
+        }, 9);
+
+        (new Actions())->setupHooks();
+        $this->checkWallet($userId, [[]]);
+
+        $this->assertSame($expected, $this->keptRoles($userId));
     }
 }
