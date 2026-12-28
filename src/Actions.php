@@ -74,9 +74,11 @@ class Actions implements HookInterface
         $connectedStake = $userProfile->connectedStake();
 
         foreach ($conditions as $condition) {
-            if ($condition['id'] === $connectedStake) {
-                $this->grantRole($userProfile, $condition['role']);
+            if ($condition['id'] !== $connectedStake) {
+                continue;
             }
+
+            $this->grantRole($userProfile, $condition['role']);
         }
     }
 

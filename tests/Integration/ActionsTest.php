@@ -464,8 +464,8 @@ class ActionsTest extends WP_UnitTestCase
     }
 
     /**
-     * Saves these rules over what the settings form saves when nothing is filled in. The form leaves out the
-     * empty fields of a rule it saves, and a count is a string.
+     * Replaces the settings with these rules. A list not given holds what the settings form saves for it when
+     * the form was never filled in.
      *
      * @param array<string, array<int, array<string, string>>> $rules
      */
@@ -571,7 +571,11 @@ class ActionsTest extends WP_UnitTestCase
         $this->assertSame($expected, $this->recordedFor($userId));
     }
 
-    /** @return array<string, array{string, array<string, string>}> */
+    /**
+     * The shapes the settings form saves: a field left empty is missing, or an empty string in a form saved untouched.
+     *
+     * @return array<string, array{string, array<string, string>}>
+     */
     public function for_unfinished_rule(): array
     {
         $stake = 'stake_address_access';
@@ -616,7 +620,7 @@ class ActionsTest extends WP_UnitTestCase
             ['unit' => self::OTHER_UNIT, 'quantity' => '100'],
         ]]);
 
-        $expected = [$finished[0]['role'], 'editor'];
+        $expected = array_column($finished, 'role');
         $this->assertEqualsCanonicalizing(array_merge(['subscriber'], $expected), $this->rolesOf($userId));
         $this->assertEqualsCanonicalizing($expected, $this->recordedFor($userId));
     }
