@@ -11,6 +11,7 @@ use CardanoPress\Dependencies\Psr\Log\NullLogger;
 use CardanoPress\RolesManager\Actions;
 use CardanoPress\RolesManager\Application;
 use PBWebDev\CardanoPress\Blockfrost;
+use stdClass;
 use WP_UnitTestCase;
 use WP_User;
 
@@ -726,20 +727,31 @@ class ActionsTest extends WP_UnitTestCase
         $this->assertSame($met ? [$rule['role']] : [], $this->keptRoles($userId));
     }
 
-    /** @return array<string, array{string}> */
+    /** @return array<string, array{array<string, int>, array<int, array<int, array<string, string>>>}> */
     public function for_unread_check(): array
     {
+        $named = ['unit' => self::UNIT, 'quantity' => '1'];
+
         return [
-            'an asset page request failed' => ['page'],
-            'an asset details request failed' => ['details'],
-            'an asset details request failed before the last page' => ['earlier details'],
-            'core stopped at its page cap' => ['cap'],
+            'an asset page request failed' => [['accounts' => 500], [[]]],
+            'an asset details request failed' => [['assets' => 500], [[$named]]],
+            'an asset details request failed before the last page' => [
+                ['assets' => 500],
+                [array_merge([$named], array_slice($this->fullPage(), 1)), []],
+            ],
+            'core stopped at its page cap' => [[], [$this->fullPage()]],
         ];
     }
 
-    /** @dataProvider for_unread_check */
-    public function test_after_an_incomplete_check_the_roles_of_finished_token_rules_are_kept_too(string $failure): void
-    {
+    /**
+     * @dataProvider for_unread_check
+     * @param array<string, int> $statuses
+     * @param array<int, array<int, array{unit: string, quantity: string}>> $pages
+     */
+    public function test_after_an_incomplete_check_the_roles_of_finished_token_rules_are_kept_too(
+        array $statuses,
+        array $pages
+    ): void {
         $userId = $this->walletUser();
         $attribute = ['id' => str_repeat('c', 56), 'location' => 'metadata', 'key' => 'tier', 'value' => 'gold'];
         $this->saveRules([
@@ -761,20 +773,8 @@ class ActionsTest extends WP_UnitTestCase
         ]);
 
         (new Actions())->setupHooks();
-
-        if ('page' === $failure) {
-            self::$statuses['accounts'] = 500;
-            $this->checkWallet($userId, [[]]);
-        } elseif ('details' === $failure) {
-            self::$statuses['assets'] = 500;
-            $this->checkWallet($userId, [[['unit' => self::UNIT, 'quantity' => '1']]]);
-        } elseif ('earlier details' === $failure) {
-            self::$statuses['assets'] = 500;
-            $page = array_merge([['unit' => self::UNIT, 'quantity' => '1']], array_slice($this->fullPage(), 1));
-            $this->checkWallet($userId, [$page, []]);
-        } else {
-            $this->checkWallet($userId, [$this->fullPage()]);
-        }
+        self::$statuses = $statuses;
+        $this->checkWallet($userId, $pages);
 
         $this->assertEqualsCanonicalizing(
             ['contributor', 'quantity_holder', 'attribute_holder', 'editor'],
@@ -836,6 +836,14 @@ class ActionsTest extends WP_UnitTestCase
 
         $this->assertSame(['stake_holder'], $this->keptRoles($secondId));
         $this->assertSame([], $this->keptRoles($firstId));
+
+        self::$statuses['accounts'] = 500;
+        $this->checkWallet($firstId, [[]]);
+
+        $this->assertEqualsCanonicalizing(
+            ['stake_holder', 'quantity_holder', 'attribute_holder'],
+            $this->keptRoles($firstId)
+        );
     }
 
     /** @dataProvider for_testnet_roles_allowed */
@@ -871,7 +879,7 @@ class ActionsTest extends WP_UnitTestCase
             10 => 5,
             11 => true,
             12 => ['contributor'],
-            13 => new \stdClass(),
+            13 => new stdClass(),
         ];
 
         return [
