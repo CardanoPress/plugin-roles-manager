@@ -30,6 +30,28 @@ class Admin extends AbstractAdmin
         });
     }
 
+    /**
+     * The site's roles, plus each removed role a saved rule of the given type still names. The browser would
+     * show a role missing from the list as the first one in it, and the next save would store that one.
+     *
+     * @return array<string, string>
+     */
+    protected function roleOptions(string $type): array
+    {
+        $roles = wp_roles()->role_names;
+        // Admin::getOption() keeps what it first reads for the whole request, and this runs on init.
+        $saved = (array) get_option(self::OPTION_KEY, []);
+
+        foreach (array_column((array) ($saved[$type] ?? []), 'role') as $role) {
+            if (is_string($role) && '' !== $role && ! isset($roles[$role])) {
+                /* translators: %s: the name of a role that was removed from the site */
+                $roles[$role] = sprintf(__('%s (no longer registered)', 'cardanopress-roles-manager'), $role);
+            }
+        }
+
+        return $roles;
+    }
+
     protected function perAttributeFields(): void
     {
         $this->optionFields(__('Per Attribute', 'cardanopress-roles-manager'), [
@@ -59,7 +81,7 @@ class Admin extends AbstractAdmin
                             'type' => 'select',
                             'description' => __('Role to assign to user.', 'cardanopress-roles-manager'),
                             'title' => __('Additional Role', 'cardanopress-roles-manager'),
-                            'options' => wp_roles()->role_names,
+                            'options' => $this->roleOptions('token_attribute_access'),
                         ],
                         'id' => [
                             'type' => 'text',
@@ -96,13 +118,13 @@ class Admin extends AbstractAdmin
             'fields' => [
                 'access' => [
                     'type' => 'group',
+                    // A single row, not a list, so the row new rules are copied from starts at 1 too. A default on
+                    // the count field itself would also fill in for a saved rule without a count.
                     'default' => [
-                        [
-                            'name' => '',
-                            'role' => '',
-                            'id' => '',
-                            'count' => 1,
-                        ],
+                        'name' => '',
+                        'role' => '',
+                        'id' => '',
+                        'count' => 1,
                     ],
                     'repeatable' => true,
                     'fields' => [
@@ -115,7 +137,7 @@ class Admin extends AbstractAdmin
                             'type' => 'select',
                             'description' => __('Role to assign to user.', 'cardanopress-roles-manager'),
                             'title' => __('Additional Role', 'cardanopress-roles-manager'),
-                            'options' => wp_roles()->role_names,
+                            'options' => $this->roleOptions('token_quantity_access'),
                         ],
                         'id' => [
                             'type' => 'text',
@@ -125,7 +147,6 @@ class Admin extends AbstractAdmin
                         'count' => [
                             'type' => 'number',
                             'title' => __('Count', 'cardanopress-roles-manager'),
-                            'default' => 1,
                         ],
                     ],
                 ],
@@ -158,7 +179,7 @@ class Admin extends AbstractAdmin
                             'type' => 'select',
                             'description' => __('Role to assign to user.', 'cardanopress-roles-manager'),
                             'title' => __('Additional Role', 'cardanopress-roles-manager'),
-                            'options' => wp_roles()->role_names,
+                            'options' => $this->roleOptions('stake_address_access'),
                         ],
                         'id' => [
                             'type' => 'text',
