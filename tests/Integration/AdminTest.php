@@ -40,7 +40,7 @@ class AdminTest extends WP_UnitTestCase
      * Renders the settings form of a new request, for the saved rules. The boxes are built on init, which
      * the suite has already run, so it runs again with this plugin's callbacks only.
      *
-     * @param array<string, array<int, array<string, string>>> $saved
+     * @param array<string, array<int, array<string, mixed>>> $saved
      */
     private function form(array $saved): DOMXPath
     {
@@ -64,14 +64,14 @@ class AdminTest extends WP_UnitTestCase
      * @param int|string $row the rule's position, or `i-x` for the hidden row new rules are copied from
      * @return array<string, string> label by value
      */
-    private function shownRoles(DOMXPath $form, string $type, $row, string $only = ''): array
+    private function shownRoles(DOMXPath $form, string $type, $row, string $predicate = ''): array
     {
         $name = sprintf('%s[%s][%s][role]', Admin::OPTION_KEY, $type, $row);
         $roles = [];
 
         $this->assertCount(1, $form->query("//select[@name='$name']"));
 
-        foreach ($form->query("//select[@name='$name']/option$only") as $option) {
+        foreach ($form->query("//select[@name='$name']/option$predicate") as $option) {
             $this->assertInstanceOf(DOMElement::class, $option);
             $this->assertArrayNotHasKey($option->getAttribute('value'), $roles);
 
@@ -150,6 +150,20 @@ class AdminTest extends WP_UnitTestCase
 
         $this->assertSame(['administrator' => 'Administrator'], $this->shownRoles($form, $type, 0, '[@selected]'));
         $this->assertArrayHasKey('administrator', $this->shownRoles($form, $type, 'i-x'));
+    }
+
+    public function test_a_damaged_role_does_not_stop_the_site(): void
+    {
+        // The role lists are built on init, so an error there would take every page down.
+        $form = $this->form(['stake_address_access' => [
+            ['role' => ['vip'], 'id' => 'stake1uholder'],
+            ['role' => 'vip', 'id' => 'stake1uholder'],
+        ]]);
+
+        $this->assertSame(
+            ['vip' => 'vip (no longer registered)'],
+            $this->shownRoles($form, 'stake_address_access', 1, '[@selected]')
+        );
     }
 
     public function test_a_rule_saved_without_a_count_shows_an_empty_count(): void

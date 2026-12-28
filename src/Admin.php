@@ -42,8 +42,8 @@ class Admin extends AbstractAdmin
         // Admin::getOption() keeps what it first reads for the whole request, and this runs on init.
         $saved = (array) get_option(self::OPTION_KEY, []);
 
-        foreach (array_filter(array_column((array) ($saved[$type] ?? []), 'role')) as $role) {
-            if (! isset($roles[$role])) {
+        foreach (array_column((array) ($saved[$type] ?? []), 'role') as $role) {
+            if (is_string($role) && '' !== $role && ! isset($roles[$role])) {
                 /* translators: %s: the name of a role that was removed from the site */
                 $roles[$role] = sprintf(__('%s (no longer registered)', 'cardanopress-roles-manager'), $role);
             }
