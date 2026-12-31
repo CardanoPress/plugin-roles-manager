@@ -68,17 +68,17 @@
         },
         {
             "name": "cardanopress/framework",
-            "version": "v3.0.0",
-            "version_normalized": "3.0.0.0",
+            "version": "v3.0.1",
+            "version_normalized": "3.0.1.0",
             "source": {
                 "type": "git",
                 "url": "https://github.com/CardanoPress/framework.git",
-                "reference": "12d6c64e3b013aa6da191f3299408d06e9a64356"
+                "reference": "3cf24caa23a244ae28b66e8525bb4f4243c9c679"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/CardanoPress/framework/zipball/12d6c64e3b013aa6da191f3299408d06e9a64356",
-                "reference": "12d6c64e3b013aa6da191f3299408d06e9a64356",
+                "url": "https://api.github.com/repos/CardanoPress/framework/zipball/3cf24caa23a244ae28b66e8525bb4f4243c9c679",
+                "reference": "3cf24caa23a244ae28b66e8525bb4f4243c9c679",
                 "shasum": ""
             },
             "require": {
@@ -90,7 +90,7 @@
                 "coenjacobs/mozart": "^0.7.1",
                 "themeplate/tester": "^2.7"
             },
-            "time": "2026-12-14T04:09:14+00:00",
+            "time": "2026-12-31T07:53:59+00:00",
             "type": "library",
             "installation-source": "dist",
             "autoload": {
@@ -123,7 +123,7 @@
             ],
             "support": {
                 "issues": "https://github.com/CardanoPress/framework/issues",
-                "source": "https://github.com/CardanoPress/framework/tree/v3.0.0"
+                "source": "https://github.com/CardanoPress/framework/tree/v3.0.1"
             },
             "install-path": "../cardanopress/framework"
         },

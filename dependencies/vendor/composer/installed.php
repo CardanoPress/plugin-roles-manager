@@ -29,9 +29,9 @@
             'dev_requirement' => false,
         ),
         'cardanopress/framework' => array(
-            'pretty_version' => 'v3.0.0',
-            'version' => '3.0.0.0',
-            'reference' => '12d6c64e3b013aa6da191f3299408d06e9a64356',
+            'pretty_version' => 'v3.0.1',
+            'version' => '3.0.1.0',
+            'reference' => '3cf24caa23a244ae28b66e8525bb4f4243c9c679',
             'type' => 'library',
             'install_path' => __DIR__ . '/../cardanopress/framework',
             'aliases' => array(),
